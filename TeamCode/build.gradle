@@ -11,6 +11,7 @@ buildscript {
     }
 }
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 // there should be 2 or 3 more lines that start with 'apply plugin:' here
 apply plugin: 'dev.frozenmilk.sinister.sloth.load'
 //
@@ -34,6 +35,9 @@ android {
 
     packagingOptions {
         jniLibs.useLegacyPackaging true
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
     }
 }
 repositories {
