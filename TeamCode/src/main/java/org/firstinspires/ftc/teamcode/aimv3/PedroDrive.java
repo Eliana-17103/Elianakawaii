@@ -1,0 +1,25 @@
+package org.firstinspires.ftc.teamcode.aimv3;
+import com.pedropathing.algorithm.ForesightConfig;
+import com.pedropathing.drivetrain.DrivePowers;
+import com.pedropathing.follower.*;
+import com.pedropathing.math.*;
+import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.*;
+/** Pedro v3.0.2 release API (not main branch). */
+public final class PedroDrive {
+    private final Follower follower;private final ForesightConfig config;
+    public PedroDrive(Follower f,ForesightConfig c){follower=f;config=c;}
+    public ShotSolver.State state(){Pose p=follower.pose();Velocity v=follower.velocity();return new ShotSolver.State(new Vec(p.x(),p.y(),0),p.heading(),new Vec(v.vx,v.vy,0),v.omega);}
+    public void manual(double forward,double strafe,double turn,Double heading){
+        DrivePowers p=ManualDrive.fieldCentric(forward,strafe*DRIVER_STRAFE_SIGN,turn*DRIVER_TURN_SIGN,follower.pose().heading(),FIELD_OFFSET_RAD);
+        if(heading!=null&&Double.isFinite(heading)){
+            Vector2D b=config.headingBrakeCoefficients.get();
+            p=ManualDrive.headingLock(follower,config.headingFeedback.get(),p,heading,b.x(),b.y(),HEADING_STRENGTH);
+            double t=Vec.clamp(p.turn(),-1,1),l1=Math.abs(p.forward())+Math.abs(p.strafe());
+            double scale=l1>0?Math.min(1,(1-Math.abs(t))/l1):1;
+            p=new DrivePowers(p.forward()*scale,p.strafe()*scale,t);
+        }
+        follower.manual(p);
+    }
+    public void update(){follower.update();}
+    public void stop(){follower.manual(new DrivePowers(0,0,0));follower.update();}
+}
