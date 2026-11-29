@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.aimv3;
 import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.*;
+import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
 /** Rounded pentagonal opening: conservative chord polygon from the STEP front rib inner wire.
  * Local a: pivot-axis direction; b: outward/down along opening; n: outward/up.
  * Depth model uses an eroded straight prism, not a contact/bounce simulation.
@@ -25,10 +26,14 @@ public final class HiveGeometry {
     }
     public static int cellSign(boolean audience){return audience==AUDIENCE_POSITIVE_ARM?1:-1;}
     /** CAD starting state: red audience cell up, blue scoring cell up. Driver must still confirm. */
-    public static int startingSign(){return cellSign(ALLIANCE==Alliance.RED);}
+    public static int startingSign(){
+        if(startCell()==StartCell.AUDIENCE)return cellSign(true);
+        if(startCell()==StartCell.SCORING)return cellSign(false);
+        return cellSign(alliance()==Alliance.RED);
+    }
     public static Cell nominal(int sign){
         Vec axis=new Vec(Math.cos(PIVOT_AXIS_RAD),Math.sin(PIVOT_AXIS_RAD),0);
-        int side=(ALLIANCE==Alliance.RED)==RED_LOW_AXIS?-1:1;
+        int side=(alliance()==Alliance.RED)==RED_LOW_AXIS?-1:1;
         return new Cell(sign,new Vec(72,72,OPENING_Z).add(axis.mul(side*HIVE_AXIS_OFFSET+HIVE_CENTER_SHIFT))
             .add(new Vec(-axis.y,axis.x,0).mul(sign*OPENING_OUTWARD)));
     }
@@ -43,7 +48,7 @@ public final class HiveGeometry {
         return min;
     }
     public static boolean passage(Cell c,Vec entry,Vec velocity,double radius){
-        return passage(c,entry,velocity,radius,ENABLE_DEPTH_MODEL||ENABLE_OUTWARD_OPTIMIZATION);
+        return passage(c,entry,velocity,radius,depth());
     }
     static boolean passage(Cell c,Vec entry,Vec velocity,double radius,boolean depth){
         if(!entry.finite()||!velocity.finite()||!Double.isFinite(radius)||radius<=0||velocity.z>=0||velocity.dot(c.normal)>=-1)return false;
@@ -71,7 +76,7 @@ public final class HiveGeometry {
     }
     /** Angular impulse per unit mass assuming ball stops at back skin. Not a tipping probability. */
     public static double impactProxy(Cell c,Vec entry,Vec velocity,double radius){
-        double t=(ENABLE_DEPTH_MODEL||ENABLE_OUTWARD_OPTIMIZATION)?depthTime(c,velocity,radius):0;
+        double t=(depth())?depthTime(c,velocity,radius):0;
         Vec g=new Vec(0,0,-ShotSolver.G);
         Vec impact=entry.add(velocity.mul(t)).add(g.mul(.5*t*t)).sub(c.normal.mul(t>0?radius:0));
         Vec v=velocity.add(g.mul(t));

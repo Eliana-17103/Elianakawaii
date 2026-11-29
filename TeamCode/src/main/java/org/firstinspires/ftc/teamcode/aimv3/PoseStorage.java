@@ -4,6 +4,6 @@ import com.pedropathing.math.Pose;
 public final class PoseStorage {
     private static Pose pose;private static long time;
     public static void save(Pose p){pose=p;time=System.nanoTime();}
-    public static Pose take(){Pose p=System.nanoTime()-time<60_000_000_000L?pose:null;pose=null;return p;}
+    public static Pose take(){Pose p=pose!=null&&System.nanoTime()-time<(long)(RobotConfig.POSE_HANDOFF_S*1e9)?pose:null;pose=null;return p;}
     public static void clear(){pose=null;}
 }

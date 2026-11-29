@@ -14,7 +14,14 @@ public final class Calibration {
             if(mode==Mode.HOOD_ONLY&&Math.abs(r[i]-r[0])>1e-6)throw new IllegalArgumentException("fixed RPM required");
         }
         this.referenceZ=referenceZ;this.releaseZ=releaseZ;
-        rpm=new LaunchTable(d,r);hood=new LaunchTable(d,h);tof=new LaunchTable(d,t);
+        rpm=interp(new LaunchTable(d,r));hood=interp(new LaunchTable(d,h));tof=interp(new LaunchTable(d,t));
+    }
+    /** RobotConfig.Tuning.TABLE_INTERP / POLY_DEGREE, read when the profile is built (START or ball/mode change). */
+    private static LaunchTable interp(LaunchTable table){
+        RobotConfig.Interp m=RobotConfig.Tuning.TABLE_INTERP;
+        if(m==RobotConfig.Interp.LINEAR)return table.useLinear();
+        if(m==RobotConfig.Interp.POLY)return table.usePoly(RobotConfig.Tuning.POLY_DEGREE);
+        return table.usePchip();
     }
     public static Calibration get(Ball ball,Mode mode){
         // Example format (NOT data): return new Calibration(mode, measuredOpeningZ, measuredExitZ, distances, hoodDegrees, rpm, tofSeconds);
