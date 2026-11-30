@@ -21,4 +21,5 @@ dependencies {
     implementation 'com.pedropathing:tuning:1.0.1'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
     implementation "com.bylazar:panels:1.0.9"
+    implementation "com.bylazar:configurables:1.0.7"
 }

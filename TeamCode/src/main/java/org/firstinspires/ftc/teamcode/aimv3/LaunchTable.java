@@ -17,7 +17,11 @@ import java.util.Comparator;
  * means a missed shot or an over-revved flywheel.
  */
 public final class LaunchTable {
-    public enum Mode { LINEAR, PCHIP, POLY }
+    public enum Mode {
+        LINEAR,
+        PCHIP,
+        POLY
+    }
 
     private final double[] x, y, slope;
     private Mode mode = Mode.PCHIP;
@@ -32,8 +36,12 @@ public final class LaunchTable {
         Integer[] idx = new Integer[distances.length];
         for (int i = 0; i < idx.length; i++) idx[i] = i;
         Arrays.sort(idx, Comparator.comparingDouble(i -> distances[i]));
-        x = new double[idx.length]; y = new double[idx.length];
-        for (int i = 0; i < idx.length; i++) { x[i] = distances[idx[i]]; y[i] = values[idx[i]]; }
+        x = new double[idx.length];
+        y = new double[idx.length];
+        for (int i = 0; i < idx.length; i++) {
+            x[i] = distances[idx[i]];
+            y[i] = values[idx[i]];
+        }
         for (int i = 1; i < x.length; i++)
             if (!(x[i] > x[i - 1])) throw new IllegalArgumentException("duplicate distance: " + x[i]);
         slope = pchipSlopes(x, y);
@@ -42,14 +50,32 @@ public final class LaunchTable {
         fitPoly(2);
     }
 
-    public LaunchTable useLinear() { mode = Mode.LINEAR; return this; }
-    public LaunchTable usePchip()  { mode = Mode.PCHIP;  return this; }
-    public LaunchTable usePoly(int degree) { fitPoly(degree); mode = Mode.POLY; return this; }
+    public LaunchTable useLinear() {
+        mode = Mode.LINEAR;
+        return this;
+    }
+    public LaunchTable usePchip() {
+        mode = Mode.PCHIP;
+        return this;
+    }
+    public LaunchTable usePoly(int degree) {
+        fitPoly(degree);
+        mode = Mode.POLY;
+        return this;
+    }
 
-    public Mode mode() { return mode; }
-    public double minDistance() { return x[0]; }
-    public double maxDistance() { return x[x.length - 1]; }
-    public boolean inRange(double d) { return d >= x[0] && d <= x[x.length - 1]; }
+    public Mode mode() {
+        return mode;
+    }
+    public double minDistance() {
+        return x[0];
+    }
+    public double maxDistance() {
+        return x[x.length - 1];
+    }
+    public boolean inRange(double d) {
+        return d >= x[0] && d <= x[x.length - 1];
+    }
 
     public double get(double d) {
         if (!Double.isFinite(d)) throw new IllegalArgumentException("nonfinite distance");
@@ -68,8 +94,8 @@ public final class LaunchTable {
             default: { // PCHIP (cubic Hermite)
                 double h = x[i + 1] - x[i], t = (d - x[i]) / h;
                 double t2 = t * t, t3 = t2 * t;
-                return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * slope[i]
-                     + (-2 * t3 + 3 * t2) * y[i + 1] + (t3 - t2) * h * slope[i + 1];
+                return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * slope[i] +
+                        (-2 * t3 + 3 * t2) * y[i + 1] + (t3 - t2) * h * slope[i + 1];
             }
         }
     }
@@ -77,7 +103,10 @@ public final class LaunchTable {
     /** RMS error of the current mode at the calibration points (0 for LINEAR/PCHIP; trend-fit error for POLY). */
     public double rmsError() {
         double s = 0;
-        for (int i = 0; i < x.length; i++) { double e = get(x[i]) - y[i]; s += e * e; }
+        for (int i = 0; i < x.length; i++) {
+            double e = get(x[i]) - y[i];
+            s += e * e;
+        }
         return Math.sqrt(s / x.length);
     }
 
@@ -91,10 +120,16 @@ public final class LaunchTable {
     private static double[] pchipSlopes(double[] x, double[] y) {
         int n = x.length;
         double[] h = new double[n - 1], del = new double[n - 1], m = new double[n];
-        for (int k = 0; k < n - 1; k++) { h[k] = x[k + 1] - x[k]; del[k] = (y[k + 1] - y[k]) / h[k]; }
-        if (n == 2) { m[0] = m[1] = del[0]; return m; }
+        for (int k = 0; k < n - 1; k++) {
+            h[k] = x[k + 1] - x[k];
+            del[k] = (y[k + 1] - y[k]) / h[k];
+        }
+        if (n == 2) {
+            m[0] = m[1] = del[0];
+            return m;
+        }
         for (int k = 1; k < n - 1; k++) {
-            if (del[k - 1] * del[k] <= 0) m[k] = 0;          // local extremum or flat: no overshoot
+            if (del[k - 1] * del[k] <= 0) m[k] = 0; // local extremum or flat: no overshoot
             else {
                 double w1 = 2 * h[k] + h[k - 1], w2 = h[k] + 2 * h[k - 1];
                 m[k] = (w1 + w2) / (w1 / del[k - 1] + w2 / del[k]);
@@ -126,10 +161,13 @@ public final class LaunchTable {
                 A[r][p] += y[i] * pw[r];
             }
         }
-        for (int c = 0; c < p; c++) {                         // Gaussian elimination, partial pivoting
+        for (int c = 0; c < p; c++) { // Gaussian elimination, partial pivoting
             int piv = c;
-            for (int r = c + 1; r < p; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
-            double[] tmp = A[c]; A[c] = A[piv]; A[piv] = tmp;
+            for (int r = c + 1; r < p; r++)
+                if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+            double[] tmp = A[c];
+            A[c] = A[piv];
+            A[piv] = tmp;
             for (int r = c + 1; r < p; r++) {
                 double f = A[r][c] / A[c][c];
                 for (int k = c; k <= p; k++) A[r][k] -= f * A[c][k];

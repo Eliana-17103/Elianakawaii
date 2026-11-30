@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.aimv3;
 import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
+import com.bylazar.configurables.annotations.Configurable;
 /** All robot/field assumptions live here. No dummy calibration can enable firing. */
 public final class RobotConfig {
     private RobotConfig(){}
@@ -51,9 +52,7 @@ public final class RobotConfig {
     // in Pedro WORLD axes, indexed id-30. Do NOT guess. Also measure acceptable up-tag Z range.
     public static final Vec[] LL_TAG_TO_OPENING=new Vec[16];
     public static final double LL_UP_TAG_Z_MIN=Double.NaN, LL_UP_TAG_Z_MAX=Double.NaN;
-    // ===== Optional Panels surface: ONLY these mutable fields can be exposed =====
-    // Uncomment the annotation if your installed Panels supports this package.
-    // @com.bylazar.configurables.annotations.Configurable
+    @Configurable
     public static final class Tuning {
         private Tuning(){}
         // ---- Match defaults — latched at START (BULK_CACHING at INIT) ----
