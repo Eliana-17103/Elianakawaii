@@ -71,5 +71,25 @@ public final class FieldCentricMecanum {
         double max=Math.max(1,Math.max(Math.max(Math.abs(fl),Math.abs(bl)),Math.max(Math.abs(fr),Math.abs(br))));
         return new double[]{fl/max,bl/max,fr/max,br/max};
     }
+    /**
+     * Robot-centric drive in PEDRO's robot frame (forward = Pedro +x = launcher heading, left = Pedro +y),
+     * rotation as in drive(...)'s override (+ = counter-clockwise with AIM_TURN_SIGN applied by AimAssist).
+     * No IMU, deadzone or slow mode: for closed-loop callers that steer from the Pedro pose.
+     */
+    public void drivePedroFrame(double forward,double left,double rotation){
+        double[] p=mixPedroFrame(forward,left,rotation);
+        lf.setPower(p[0]);lb.setPower(p[1]);rf.setPower(p[2]);rb.setPower(p[3]);
+    }
+    /**
+     * Pure, returns {fl, bl, fr, br}. With these motor directions all-positive power drives Pedro-BACKWARD
+     * (FieldC's back-as-front), so motor-forward = -forward and motor-right = Pedro left.
+     */
+    public static double[] mixPedroFrame(double forward,double left,double rotation){
+        double ty=Double.isFinite(forward)?-forward:0,tx=Double.isFinite(left)?left:0;
+        double r=Double.isFinite(rotation)?Math.max(-1,Math.min(1,rotation)):0;
+        double fl=ty+tx+r,bl=ty-tx+r,fr=ty-tx-r,br=ty+tx-r;
+        double max=Math.max(1,Math.max(Math.max(Math.abs(fl),Math.abs(bl)),Math.max(Math.abs(fr),Math.abs(br))));
+        return new double[]{fl/max,bl/max,fr/max,br/max};
+    }
     public void halt(){lf.setPower(0);lb.setPower(0);rf.setPower(0);rb.setPower(0);}
 }

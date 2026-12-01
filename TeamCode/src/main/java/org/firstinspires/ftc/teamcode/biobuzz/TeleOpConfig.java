@@ -60,6 +60,22 @@ public final class TeleOpConfig {
         /** Seconds to wait after START (step back), seconds before it stops by itself, and a turn power cap. */
         public static double AIM_TEST_DELAY_S=2, AIM_TEST_MAX_S=20, AIM_TEST_MAX_TURN=.4;
 
+        // ---- BioBuzzAimStrafeTest (no gamepad; also uses the AIM_TEST_* pose, delay and turn cap above) ----
+        /** Leg length (in): left 1x, right 2x, forward 1x, back 2x, in the robot frame once aim first settles. */
+        public static double AIM_MOVE_STEP_IN=24;
+        /** Translation P controller: power = KP * distance, clamped to [MIN, MAX] while outside the tolerance. */
+        public static double AIM_MOVE_KP=.04, AIM_MOVE_MIN_POWER=.08, AIM_MOVE_MAX_POWER=.35;
+        /** A leg is done after the robot stays within TOL for SETTLE seconds; LEG_TIMEOUT stops the test. */
+        public static double AIM_MOVE_TOL_IN=1, AIM_MOVE_SETTLE_S=.3, AIM_MOVE_LEG_TIMEOUT_S=6;
+        /** Seconds allowed for the first aim lock before moving; whole-test limit. */
+        public static double AIM_MOVE_AIM_TIMEOUT_S=5, AIM_MOVE_MAX_S=60;
+        /** Stop if the robot gets this much FARTHER from the waypoint than when the leg started (wrong translation sign). */
+        public static double AIM_MOVE_WRONG_WAY_IN=4;
+        /** Waypoints closer than this to a wall (robot half-width) refuse to run. */
+        public static double AIM_MOVE_FIELD_MARGIN_IN=9;
+        /** Flip if a leg drives the wrong way (the wrong-way check stops the robot and tells you which). */
+        public static double AIM_MOVE_FORWARD_SIGN=1, AIM_MOVE_LEFT_SIGN=1;
+
         // ---- flower intake (300-degree servo). NaN = not measured yet: toggle does nothing. ----
         public static double FLOWER_UP_DEG=Double.NaN, FLOWER_DOWN_DEG=Double.NaN, FLOWER_RANGE_DEG=300;
         /** FieldC: intake servos run only while the flower is up. */

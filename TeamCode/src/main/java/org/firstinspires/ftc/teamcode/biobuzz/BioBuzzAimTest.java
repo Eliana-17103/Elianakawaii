@@ -47,7 +47,7 @@ public final class BioBuzzAimTest extends OpMode {
             poseSource="AIM_TEST_X/Y/HEADING";return new Pose(AIM_TEST_X,AIM_TEST_Y,Math.toRadians(AIM_TEST_HEADING_DEG));
         }
         if(saved!=null){poseSource="Auto handoff";return saved;}
-        boolean red=RobotConfig.Tuning.ALLIANCE==RobotConfig.Alliance.RED;
+        boolean red=(RobotConfig.Tuning.ALLIANCE == Alliance.RED);
         double[] p=TeleOpConfig.allianceStart(red);
         poseSource=(red?"RED":"BLUE")+" Auto start (place the robot there)";
         return new Pose(p[0],p[1],p[2]);
