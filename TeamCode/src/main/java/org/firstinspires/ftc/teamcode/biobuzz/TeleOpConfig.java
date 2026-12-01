@@ -1,9 +1,8 @@
 package org.firstinspires.ftc.teamcode.biobuzz;
 
 import com.bylazar.configurables.annotations.Configurable;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 
-import org.intellij.lang.annotations.MagicConstant;
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 
 /**
  * Settings for BioBuzzTeleOp that are not part of aimv3 (drive, intake, flower, defense, manual launcher, aim assist).
@@ -21,8 +20,13 @@ public final class TeleOpConfig {
     public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO=RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
     public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB=RevHubOrientationOnRobot.UsbFacingDirection.UP;
 
-    // ===== Live-tunable (uncomment the Panels annotation with the import you already use for RobotConfig.Tuning) =====
-    // @com.bylazar.configurables.annotations.Configurable
+    /** The alliance's Auto start pose {x, y, headingRad}. Red = blue rotated 180 deg about the field center. */
+    public static double[] allianceStart(boolean red){
+        double x=Tuning.BLUE_START_X,y=Tuning.BLUE_START_Y,h=Math.toRadians(Tuning.BLUE_START_HEADING_DEG),c=Tuning.FIELD_CENTER;
+        return red?new double[]{2*c-x,2*c-y,org.firstinspires.ftc.teamcode.aimv3.Vec.wrap(h+Math.PI)}:new double[]{x,y,h};
+    }
+
+    // ===== Panels surface: ONLY these mutable fields are live-editable (fullpanels / configurables 1.0+) =====
     @Configurable
     public static final class Tuning {
         private Tuning(){}
@@ -49,10 +53,12 @@ public final class TeleOpConfig {
         public static double AIM_COARSE_DEG=120, AIM_COARSE_POWER=.5;
 
         // ---- BioBuzzAimTest (no gamepad) ----
-        /** Where the robot actually sits, in Pedro inches/degrees. NaN = use the Auto handoff or RobotConfig.START. */
+        /** Blue Auto start (launcher heading). Red is this rotated 180 deg about FIELD_CENTER (the field is rotationally symmetric). */
+        public static double BLUE_START_X=82.5, BLUE_START_Y=132.4, BLUE_START_HEADING_DEG=-90, FIELD_CENTER=70.75;
+        /** Where the robot actually sits, in Pedro inches/degrees (launcher heading). NaN = Auto handoff, else the alliance's Auto start. */
         public static double AIM_TEST_X=Double.NaN, AIM_TEST_Y=Double.NaN, AIM_TEST_HEADING_DEG=Double.NaN;
         /** Seconds to wait after START (step back), seconds before it stops by itself, and a turn power cap. */
-        public static double AIM_TEST_DELAY_S=2, AIM_TEST_MAX_S=120, AIM_TEST_MAX_TURN=.4;
+        public static double AIM_TEST_DELAY_S=2, AIM_TEST_MAX_S=20, AIM_TEST_MAX_TURN=.4;
 
         // ---- flower intake (300-degree servo). NaN = not measured yet: toggle does nothing. ----
         public static double FLOWER_UP_DEG=Double.NaN, FLOWER_DOWN_DEG=Double.NaN, FLOWER_RANGE_DEG=300;

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.aimv3;
-import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
+
 import com.bylazar.configurables.annotations.Configurable;
+import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
 /** All robot/field assumptions live here. No dummy calibration can enable firing. */
 public final class RobotConfig {
     private RobotConfig(){}
@@ -18,7 +19,7 @@ public final class RobotConfig {
     public static final int LL_PIPELINE=3;
     // SHOOTER/FEEDER: the launcher + transfer hardware is proven by the FieldC TeleOp. Auto-shot still needs a calibration profile and FIELD_VERIFIED.
     public static final boolean FIELD_VERIFIED=false, SHOOTER_VERIFIED=true, CAMERA_VERIFIED=false, FEEDER_VERIFIED=true;
-    public static final Vec START=new Vec(72,9,-90); // x,y,heading; intentionally unconfirmed
+    public static final Vec START=new Vec(72,72,0); // x,y,heading; intentionally unconfirmed
     public static final boolean START_VERIFIED=false;
     public static final double POSE_HANDOFF_S=60; // Auto -> TeleOp pose expiry
     public static final double FIELD_OFFSET_RAD=0, DRIVER_STRAFE_SIGN=1, DRIVER_TURN_SIGN=1;
@@ -35,7 +36,9 @@ public final class RobotConfig {
     public static final double POLLEN_RADIUS=1.4, NECTAR_RADIUS=1.8;
     // ===== BUILD-ONLY shooter mechanics =====
     public static final Vec SHOOTER=new Vec(0,0,14); // forward,left,exit height; measure
-    public static final double SHOOTER_YAW= 0;
+    // Keep 0: the launcher should BE Pedro's front. If it is not, fix the Pedro Constants (see README, "Robot frame")
+    // and use BioBuzzFrameCheck to confirm. A nonzero yaw makes every start pose and path heading differ from the launcher heading.
+    public static final double SHOOTER_YAW=0;
     public static final double TICKS_PER_FLYWHEEL_REV=28, MAX_RPM=6000, MIN_RPM=100; // MAX_RPM: use loaded, low-battery reachable speed
     public static final double HOOD_MIN=40,HOOD_MAX=87;
     // Measure linkage: monotonically ordered physical hood degrees and matching servo positions.
@@ -53,8 +56,7 @@ public final class RobotConfig {
     // in Pedro WORLD axes, indexed id-30. Do NOT guess. Also measure acceptable up-tag Z range.
     public static final Vec[] LL_TAG_TO_OPENING=new Vec[16];
     public static final double LL_UP_TAG_Z_MIN=Double.NaN, LL_UP_TAG_Z_MAX=Double.NaN;
-    // ===== Optional Panels surface: ONLY these mutable fields can be exposed =====
-    // Uncomment the annotation if your installed Panels supports this package.
+    // ===== Panels surface: ONLY these mutable fields are live-editable (fullpanels / configurables 1.0+) =====
     @Configurable
     public static final class Tuning {
         private Tuning(){}
@@ -81,7 +83,7 @@ public final class RobotConfig {
         public static double HEAD_RATE_TAU=.05, HEAD_SETTLE_RATE=.05, MANUAL_OVERRIDE=.25;
         public static boolean HEAD_PREDICTIVE_BRAKE=false;
         // ---- flywheel ----
-        public static double KP=40,KI=0,KD=0,KF=13.3; // SDK velocity PIDF (TPS units); FieldC TeleOp values
+        public static double KP=40,KI=0,KD=0,KF=12.5; // SDK velocity PIDF (TPS units); FieldC TeleOp values
         public static boolean VOLTAGE_COMP_F=false; public static double NOMINAL_VOLTAGE=12, F_UPDATE_FRACTION=.03;
         public static boolean HOLD_SPIN_WHILE_ARMED=true; // invalid shot keeps last RPM while X held
         public static double PRESPIN_RPM=0; // used before the first valid shot; 0 = wait for a solution

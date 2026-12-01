@@ -15,8 +15,8 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * and keeps facing it until STOP or AIM_TEST_MAX_S. Rotation only: no translation, no launcher, no intake.
  * Same code path as BioBuzzTeleOp's aim (ShotPipeline -> AimAssist -> FieldCentricMecanum).
  *
- * Start it from Panels' OpMode control. Before INIT, set in Panels: RobotConfig ALLIANCE and START_CELL,
- * and TeleOpConfig AIM_TEST_X / _Y / _HEADING_DEG to where the robot really is (Pedro frame).
+ * Start it from Panels' OpMode control. Set RobotConfig ALLIANCE (and START_CELL) in Panels. Place the robot at that
+ * alliance's Auto start, or set TeleOpConfig AIM_TEST_X / _Y / _HEADING_DEG (launcher heading) to where it really is.
  * Safety: put the robot where it can spin freely; STOP in Panels or the power switch ends it.
  * Turn power is capped at AIM_TEST_MAX_TURN, and a wrong turn direction stops the robot (flip AIM_TURN_SIGN).
  */
@@ -32,20 +32,30 @@ public final class BioBuzzAimTest extends OpMode {
     private String poseSource,status="waiting",fault;
     private boolean done;
 
+    private Pose saved;
     @Override public void init(){
         telemetry=PanelsTelemetryBridge.withPanels(telemetry);
         follower=Constants.create(hardwareMap);
-        Pose saved=PoseStorage.take();
-        if(Double.isFinite(AIM_TEST_X)&&Double.isFinite(AIM_TEST_Y)&&Double.isFinite(AIM_TEST_HEADING_DEG)){
-            follower.setPose(new Pose(AIM_TEST_X,AIM_TEST_Y,Math.toRadians(AIM_TEST_HEADING_DEG)));poseSource="AIM_TEST_X/Y/HEADING";
-        }else if(saved!=null){follower.setPose(saved);poseSource="Auto handoff";}
-        else{follower.setPose(new Pose(START.x,START.y,START.z));poseSource="RobotConfig.START (unverified)";}
+        saved=PoseStorage.take();
         pedro=new PedroDrive(follower,Constants.foresightConfig);
         aim=new AimAssist(follower,Constants.foresightConfig);
         drive=new FieldCentricMecanum(hardwareMap); // after Constants.create(), as in BioBuzzTeleOp
     }
+    /** Pose order: AIM_TEST_X/Y/HEADING if all set, else the Auto handoff, else this alliance's Auto start. */
+    private Pose chooseStartPose(){
+        if(Double.isFinite(AIM_TEST_X)&&Double.isFinite(AIM_TEST_Y)&&Double.isFinite(AIM_TEST_HEADING_DEG)){
+            poseSource="AIM_TEST_X/Y/HEADING";return new Pose(AIM_TEST_X,AIM_TEST_Y,Math.toRadians(AIM_TEST_HEADING_DEG));
+        }
+        if(saved!=null){poseSource="Auto handoff";return saved;}
+        boolean red=RobotConfig.Tuning.ALLIANCE==RobotConfig.Alliance.RED;
+        double[] p=TeleOpConfig.allianceStart(red);
+        poseSource=(red?"RED":"BLUE")+" Auto start (place the robot there)";
+        return new Pose(p[0],p[1],p[2]);
+    }
     @Override public void init_loop(){
         telemetry.addData("Alliance / start cell",allianceName()+" / "+RobotConfig.Tuning.START_CELL);
+        Pose preview=chooseStartPose();
+        telemetry.addData("Pose at START","%.1f, %.1f, %.0f deg",preview.x(),preview.y(),Math.toDegrees(preview.heading()));
         telemetry.addData("Pose source",poseSource);
         telemetry.addData("Aim valid",aimValid());
         telemetry.addLine("START: robot rotates in place toward the target after "+AIM_TEST_DELAY_S+" s");
@@ -55,6 +65,7 @@ public final class BioBuzzAimTest extends OpMode {
 
     @Override public void start(){
         latchMatch();
+        follower.setPose(chooseStartPose());
         tracker=new HiveTargetTracker();
         samplePose();drive.reassertZeroPower();
         startedAt=System.nanoTime();aim.reset(startedAt);
