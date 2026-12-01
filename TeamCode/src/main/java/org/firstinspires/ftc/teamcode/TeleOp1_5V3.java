@@ -42,6 +42,7 @@ public final class TeleOp1_5V3 extends OpMode {
     private double loopPeak;
 
     @Override public void init(){
+        telemetry=org.firstinspires.ftc.teamcode.biobuzz.PanelsTelemetryBridge.withPanels(telemetry);
         Scheduler.reset();
         if(BULK_CACHING==BulkCaching.AUTO)for(LynxModule hub:hardwareMap.getAll(LynxModule.class))hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         Follower follower=Constants.create(hardwareMap);
@@ -132,7 +133,9 @@ public final class TeleOp1_5V3 extends OpMode {
         boolean override=Math.abs(gamepad1.right_stick_x)>MANUAL_OVERRIDE||!driveValid();
         boolean armed=active&&gamepad1.x;
         boolean changePending=mode!=requestedMode||ball!=requestedBall||sotm!=requestedSotm||fire!=requestedFire;
-        ShotPipeline.Result r=pipeline.update(state,raw,sampledAt,now,armed,override,tracker,profile,ball,sotm,aimOnly,poseConfirmed,changePending);
+        // Pause the outward grid while feeding or in a latched volley: setpoints are frozen then, and it keeps pulse timing tight.
+        boolean searchAllowed=launcher==null||(!launcher.feeding()&&!launcher.volleyLatched());
+        ShotPipeline.Result r=pipeline.update(state,raw,sampledAt,now,armed,override,tracker,profile,ball,sotm,aimOnly,poseConfirmed,changePending,searchAllowed);
         drive.manual(-gamepad1.left_stick_y,gamepad1.left_stick_x,gamepad1.right_stick_x,r.heading());
         // Preset fallback (odometry-free, driver-aimed): hold A without X. Disabled when PRESET_RPM=0.
         boolean preset=!armed&&gamepad1.a&&PRESET_RPM>0&&!aimOnly;
@@ -186,7 +189,7 @@ public final class TeleOp1_5V3 extends OpMode {
         if(r.shot!=null){telemetry.addData("distance / TOF / lead","%.2f / %.3f / %.2f",r.shot.distance,r.shot.tof,r.shot.lead);telemetry.addData("heading / predicted error deg","%.1f / %.1f",Math.toDegrees(r.shot.heading),Math.toDegrees(r.shot.error));telemetry.addData("solution",r.shot.reason+(r.shot.truncated?" (budget)":""));}
         telemetry.addData("shot gate",preset?"PRESET (driver-aimed, no cell check)":r.gate);telemetry.addData("heading controller",headingController());
         if(launcher!=null){
-            telemetry.addData("RPM target/actual","%.0f / %.0f",launcher.targetRpm(),launcher.measuredRpm());telemetry.addData("hood target",launcher.targetHood());
+            telemetry.addData("RPM target/actual","%.0f / %.0f",launcher.targetRpm(),launcher.lastMeasuredRpm());telemetry.addData("hood target",launcher.targetHood());
             telemetry.addData("launcher",launcher.status());telemetry.addData("pulses",launcher.completedPulses()+" / "+volley);
             telemetry.addData("on / off / volley s","%.3f / %.3f / %.3f",launcher.lastOnS(),launcher.lastOffS(),launcher.lastVolleyS());
             telemetry.addData("spin-up s / dip rpm / recovery s","%.2f / %.0f / %.3f",launcher.spinUpS(),launcher.lastDipRpm(),launcher.lastRecoveryS());
@@ -194,6 +197,7 @@ public final class TeleOp1_5V3 extends OpMode {
         }else if(!aimOnly)telemetry.addData("launcher","UNAVAILABLE: "+(launcherError==null?"not built":launcherError));
         telemetry.addData("valid aim/launcher/vision",r.aimSettingsOk+" / "+launcherValid()+" / "+visionValid());
         telemetry.addData("loop / avg / peak / solve ms","%.1f / %.1f / %.1f / %.2f",loopMs,loopEma,loopPeak,r.solveMs);
+        if(outward())telemetry.addData("grid pass ms (wall)",r.searchPassMs);
         telemetry.addData("battery V",voltage(now));telemetry.update();
     }
     /** Hardware voltage read at most 5 Hz. */

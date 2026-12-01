@@ -17,6 +17,7 @@ public final class LauncherCalibrationV3 extends OpMode {
     private FireMode fire=FireMode.PRECISION;
     private long lastLoop,lastVoltage;private double loopEma,voltage=Double.NaN;
     @Override public void init(){
+        telemetry=org.firstinspires.ftc.teamcode.biobuzz.PanelsTelemetryBridge.withPanels(telemetry);
         try{launcher=new LauncherController(hardwareMap);}catch(RuntimeException e){error=e.getMessage();}
     }
     @Override public void loop(){

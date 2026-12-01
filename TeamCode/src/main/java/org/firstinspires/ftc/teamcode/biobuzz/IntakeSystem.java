@@ -1,0 +1,43 @@
+package org.firstinspires.ftc.teamcode.biobuzz;
+
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.*;
+import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
+
+/** Intake motor, the two CR intake servos (right reversed) and the flower servo that gates them (FieldC). */
+public final class IntakeSystem {
+    private final DcMotor motor;
+    private final CRServo left,right;
+    private final Servo flower;
+    private boolean flowerUp=FLOWER_START_UP;
+    private double power;
+    private String note="";
+
+    public IntakeSystem(HardwareMap hw){
+        motor=hw.get(DcMotor.class,INTAKE);
+        left=hw.get(CRServo.class,LEFT_INTAKE_SERVO);right=hw.get(CRServo.class,RIGHT_INTAKE_SERVO);
+        right.setDirection(DcMotorSimple.Direction.REVERSE);
+        flower=hw.get(Servo.class,FLOWER);
+    }
+    /** Positive = pull balls in. Servos run (opposite sign, as in FieldC) only while the flower is up. */
+    public void setPower(double p){
+        power=p;motor.setPower(p);
+        double s=flowerUp?-p:0; // FieldC left them at their last power when the flower was down
+        left.setPower(s);right.setPower(s);
+    }
+    /** Toggle the flower. Does nothing until FLOWER_UP_DEG / FLOWER_DOWN_DEG are measured. */
+    public void toggleFlower(){
+        if(!Double.isFinite(FLOWER_UP_DEG)||!Double.isFinite(FLOWER_DOWN_DEG)){note="flower angles not set";return;}
+        flowerUp=!flowerUp;note="";
+        flower.setPosition(clamp01((flowerUp?FLOWER_UP_DEG:FLOWER_DOWN_DEG)/FLOWER_RANGE_DEG));
+    }
+    public boolean flowerUp(){return flowerUp;}
+    public void halt(){power=0;motor.setPower(0);left.setPower(0);right.setPower(0);}
+    public String status(){return String.format("power %.2f, flower %s%s",power,flowerUp?"UP":"DOWN",note.isEmpty()?"":" ("+note+")");}
+    static double clamp01(double x){return Math.max(0,Math.min(1,x));}
+}
