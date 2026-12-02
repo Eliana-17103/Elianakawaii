@@ -9,7 +9,7 @@ public final class FeedSequencer {
     private long until, recoverUntil, pulseRecovery, pulseStart, lastEnd, volleyStart;
     private int completed;
     private boolean held, feeding;
-    private double lastOnS = Double.NaN, lastOffS = Double.NaN, volleyS = Double.NaN;
+    private double lastOnSeconds = Double.NaN, lastOffSeconds = Double.NaN, volleySeconds = Double.NaN;
 
     public boolean feeding() {
         return feeding;
@@ -19,8 +19,8 @@ public final class FeedSequencer {
         return completed;
     }
 
-    public boolean recovering(long now) {
-        return now < recoverUntil;
+    public boolean recovering(long nowNs) {
+        return nowNs < recoverUntil;
     }
 
     /**
@@ -31,24 +31,24 @@ public final class FeedSequencer {
     }
 
     public double lastOnS() {
-        return lastOnS;
+        return lastOnSeconds;
     }
 
     public double lastOffS() {
-        return lastOffS;
+        return lastOffSeconds;
     }
 
     /**
      * First pulse start to last completed pulse end of the most recent volley (NaN until one pulse completes).
      */
     public double volleyS() {
-        return volleyS;
+        return volleySeconds;
     }
 
-    public void cancel(long now) {
+    public void cancel(long nowNs) {
         if (feeding) {
-            recoverUntil = Math.max(recoverUntil, now + pulseRecovery);
-            lastEnd = now;
+            recoverUntil = Math.max(recoverUntil, nowNs + pulseRecovery);
+            lastEnd = nowNs;
         }
         feeding = false;
         until = 0;
@@ -59,16 +59,16 @@ public final class FeedSequencer {
     /**
      * Original API: no loop-aware ending.
      */
-    public boolean step(long now, boolean request, boolean safe, boolean startReady, int limit, double pulse, double recovery) {
-        return step(now, request, safe, startReady, limit, pulse, recovery, 0);
+    public boolean step(long nowNs, boolean request, boolean safe, boolean startReady, int pulseLimit, double pulseSeconds, double recoverySeconds) {
+        return step(nowNs, request, safe, startReady, pulseLimit, pulseSeconds, recoverySeconds, 0);
     }
 
     /**
-     * @param loopS estimated loop period in seconds; 0 disables loop-aware ending.
+     * @param loopSeconds estimated loop period in seconds; 0 disables loop-aware ending.
      */
-    public boolean step(long now, boolean request, boolean safe, boolean startReady, int limit, double pulse, double off, double loopS) {
+    public boolean step(long nowNs, boolean request, boolean safe, boolean startReady, int pulseLimit, double pulseSeconds, double offSeconds, double loopSeconds) {
         if (!request || !safe) {
-            cancel(now);
+            cancel(nowNs);
             return false;
         }
         if (!held) {
@@ -76,24 +76,24 @@ public final class FeedSequencer {
             completed = 0;
         }
         if (feeding) {
-            long remaining = until - now;
-            boolean endEarly = loopS > 0 && remaining > 0 && remaining < (long) (loopS * .5e9);
-            if (remaining > 0 && !endEarly)
+            long remainingNs = until - nowNs;
+            boolean endEarly = loopSeconds > 0 && remainingNs > 0 && remainingNs < (long) (loopSeconds * .5e9);
+            if (remainingNs > 0 && !endEarly)
                 return true; // aim/vision flicker never truncates an initiated pulse
             feeding = false;
             completed++;
-            recoverUntil = now + pulseRecovery;
-            lastOnS = (now - pulseStart) * 1e-9;
-            lastEnd = now;
-            volleyS = (now - volleyStart) * 1e-9;
+            recoverUntil = nowNs + pulseRecovery;
+            lastOnSeconds = (nowNs - pulseStart) * 1e-9;
+            lastEnd = nowNs;
+            volleySeconds = (nowNs - volleyStart) * 1e-9;
         }
-        if (startReady && now >= recoverUntil && completed < limit) {
-            if (completed == 0) volleyStart = now;
-            else lastOffS = (now - lastEnd) * 1e-9;
+        if (startReady && nowNs >= recoverUntil && completed < pulseLimit) {
+            if (completed == 0) volleyStart = nowNs;
+            else lastOffSeconds = (nowNs - lastEnd) * 1e-9;
             feeding = true;
-            pulseStart = now;
-            until = now + (long) (pulse * 1e9);
-            pulseRecovery = (long) (off * 1e9);
+            pulseStart = nowNs;
+            until = nowNs + (long) (pulseSeconds * 1e9);
+            pulseRecovery = (long) (offSeconds * 1e9);
         }
         return feeding;
     }

@@ -30,45 +30,79 @@ public final class RobotConfig {
     public enum BulkCaching {UNCHANGED, AUTO}
 
     // ===== BUILD-ONLY hardware names, start pose and verification =====
+    // TODO: Confirm hardware map names in FTC Robot Controller configuration
     public static final String WEBCAM = "thriftycam", LIMELIGHT = "limelight", FLYWHEEL = "launcher", HOOD = "hood", FEEDER = "transfer"; // names from the FieldC TeleOp
+    // TODO: Confirm Limelight pipeline index
     public static final int LL_PIPELINE = 3;
     // SHOOTER/FEEDER: the launcher + transfer hardware is proven by the FieldC TeleOp. Auto-shot still needs a calibration profile and FIELD_VERIFIED.
+    // TODO: Confirm and set true once physical subsystem calibration and field testing are verified
     public static final boolean FIELD_VERIFIED = false, SHOOTER_VERIFIED = true, CAMERA_VERIFIED = false, FEEDER_VERIFIED = true;
+    // TODO: Confirm starting robot pose (x, y, heading) for Autonomous
     public static final Vec START = new Vec(72, 72, 0); // x,y,heading; intentionally unconfirmed
+    // TODO: Confirm and set true once autonomous starting pose is verified
     public static final boolean START_VERIFIED = false;
-    public static final double POSE_HANDOFF_S = 60; // Auto -> TeleOp pose expiry
+    // TODO: Confirm Auto-to-TeleOp pose handoff timeout duration in seconds
+    public static final double POSE_HANDOFF_S = 30; // Auto -> TeleOp pose expiry
+    // TODO: Confirm field-centric heading offset angle and driver axis direction signs
     public static final double FIELD_OFFSET_RAD = 0, DRIVER_STRAFE_SIGN = 1, DRIVER_TURN_SIGN = 1;
+
     // ===== BUILD-ONLY CAD geometry =====
+    // TODO: Confirm pivot axis angle in Pedro frame
     public static final double PIVOT_AXIS_RAD = 0; // verify in Pedro frame
+    // TODO: Confirm Red alliance low axis and audience side arm direction polarity
     public static final boolean RED_LOW_AXIS = true, AUDIENCE_POSITIVE_ARM = false;
+    // TODO: Confirm physical Hive axis offset distance in inches
     public static final double HIVE_AXIS_OFFSET = 25.5 / 2; // manual 9-10, not frame width/4
+    // TODO: Confirm Hive target opening outward position from CAD/measurements
     public static final double OPENING_OUTWARD = 16.4436; // CAD inner-rim polygon centroid
+    // TODO: Confirm Hive target opening Z height above field tiles in inches
     public static final double OPENING_Z = 58.3817; // CAD inner-rim polygon centroid, inches above tiles
+    // TODO: Confirm target opening plane tilt angle in degrees
     public static final double OPENING_PLANE_DEG = 60; // STEP planar front-rib normal; NOT a projectile descent requirement
+    // TODO: Confirm Hive target depth dimension in inches
     public static final double DEPTH = 12.0179;
+    // TODO: Confirm physical robot pivot height in inches
     public static final double PIVOT_HEIGHT = 43.9497;
+    // TODO: Confirm Hive center shift offset in inches
     public static final double HIVE_CENTER_SHIFT = .00836; // STEP X offset of pair relative to tile center
+    // TODO: Confirm Pollen and Nectar ball radii in inches
     public static final double POLLEN_RADIUS = 1.4, NECTAR_RADIUS = 1.8;
+
     // ===== BUILD-ONLY shooter mechanics =====
+    // TODO: Measure and confirm launcher physical exit position relative to robot center (forward, left, exit height in inches)
     public static final Vec SHOOTER = new Vec(0, 0, 14); // forward,left,exit height; measure
     // Keep 0: the launcher should BE Pedro's front. If it is not, fix the Pedro Constants (see README, "Robot frame")
     // and use BioBuzzFrameCheck to confirm. A nonzero yaw makes every start pose and path heading differ from the launcher heading.
+    // TODO: Confirm launcher mounting yaw angle relative to robot forward direction
     public static final double SHOOTER_YAW = 0;
+    // TODO: Measure and confirm flywheel motor encoder ticks per rev, max RPM under load, and min operable RPM
     public static final double TICKS_PER_FLYWHEEL_REV = 28, MAX_RPM = 6000, MIN_RPM = 100; // MAX_RPM: use loaded, low-battery reachable speed
+    // TODO: Measure and confirm physical hood angle limits in degrees
     public static final double HOOD_MIN = 40, HOOD_MAX = 87;
     // Measure linkage: monotonically ordered physical hood degrees and matching servo positions.
+    // TODO: Measure and populate hood degree to servo position calibration mapping arrays
     public static final double[] HOOD_MAP_DEG = {}, HOOD_MAP_SERVO = {};
+    // TODO: Measure and confirm fixed physical hood angle
     public static final double FIXED_HOOD_DEG = 65; // measure fixed physical hood
+    // TODO: Confirm if hood is fixed hardware or motorized servo
     public static final boolean HOOD_FIXED_HARDWARE = true; // FieldC robot has no hood servo
+    // TODO: Confirm flywheel motor direction reversal setting
     public static final boolean FLYWHEEL_REVERSED = false; // measured motor direction
+    // TODO: Confirm transfer/feeder motor direction sign (+1 or -1)
     public static final double FEED_DIRECTION = -1; // rebuild to change hardware polarity
+
     // ===== BUILD-ONLY camera mounting / intrinsics =====
+    // TODO: Confirm webcam resolution settings
     public static final int WEBCAM_WIDTH = 640, WEBCAM_HEIGHT = 480;
+    // TODO: Calibrate and set webcam camera intrinsic parameters (FX, FY, CX, CY)
     public static final double WEBCAM_FX = Double.NaN, WEBCAM_FY = Double.NaN, WEBCAM_CX = Double.NaN, WEBCAM_CY = Double.NaN;
+    // TODO: Measure and confirm physical camera offset from robot center (forward, left, height in inches)
     public static final Vec CAMERA_OFFSET = new Vec(6, 0, 10); // robot frame; measure
+    // TODO: Measure and confirm camera mount yaw and pitch angles in radians
     public static final double CAMERA_YAW = 0, CAMERA_PITCH = 0; // radians, positive up; mount with zero roll
     // Limelight: surveyed vector from each tag center to its own opening center when that cell is UP,
     // in Pedro WORLD axes, indexed id-30. Do NOT guess. Also measure acceptable up-tag Z range.
+    // TODO: Survey and populate Limelight AprilTag to target opening offset vectors and tag Z height range
     public static final Vec[] LL_TAG_TO_OPENING = new Vec[16];
     public static final double LL_UP_TAG_Z_MIN = Double.NaN, LL_UP_TAG_Z_MAX = Double.NaN;
 
@@ -80,56 +114,95 @@ public final class RobotConfig {
 
         // ---- Match defaults — latched at START (BULK_CACHING at INIT) ----
         public static Alliance ALLIANCE = Alliance.RED;
+        // TODO: Confirm default active camera type (OFF, WEBCAM, LIMELIGHT)
         public static Camera CAMERA = Camera.OFF;
+        // TODO: Confirm whether to default to AIM_ONLY mode
         public static boolean AIM_ONLY = true;
+        // TODO: Confirm default Shot-On-The-Move (SOTM) enable flag
         public static boolean DEFAULT_SOTM_ENABLED = false;
+        // TODO: Confirm default autonomous start cell configuration
         public static StartCell START_CELL = StartCell.CAD_DEFAULT;
         public static Calibration.Ball DEFAULT_BALL = Calibration.Ball.POLLEN;
+        // TODO: Confirm default firing mode (PRECISION vs RAPID)
         public static FireMode DEFAULT_FIRE_MODE = FireMode.PRECISION;
+        // TODO: Confirm whether shot logging to disk should be enabled
         public static boolean LOG_SHOTS = false;
         public static int VOLLEY_SIZE = 4; // timed pulses, not confirmed ball count (G407: max 4 controlled)
+        // TODO: Confirm whether to enable target depth trajectory modeling
         public static boolean ENABLE_DEPTH_MODEL = false; // validated center shots first
+        // TODO: Confirm whether to enable outward aperture trajectory optimization
         public static boolean ENABLE_OUTWARD_OPTIMIZATION = false; // requires depth model
-        public static BulkCaching BULK_CACHING = BulkCaching.UNCHANGED;
+        public static BulkCaching BULK_CACHING = BulkCaching.AUTO;
+        // TODO: Confirm telemetry refresh rate in Hz (0 = every loop)
         public static double TELEMETRY_HZ = 10; // 0 = every loop
+
         // ---- heading (Pedro foresight gains + HeadingLock) ----
+        // TODO: Tune and confirm auto-aim heading strength and manual joystick override threshold
         public static double HEADING_STRENGTH = .5, MANUAL_OVERRIDE = .25;
+
         // ---- flywheel ----
-        public static double KP = 40, KI = 0, KD = 0, KF = 12.5; // SDK velocity PIDF (TPS units); FieldC TeleOp values
+        // TODO: Tune and confirm flywheel velocity PIDF gains (KP, KI, KD, KF)
+        public static double KP = 40, KI = 0, KD = 0, KF = 13.3; // SDK velocity PIDF (TPS units); FieldC TeleOp values
         public static boolean VOLTAGE_COMP_F = false;
         public static double NOMINAL_VOLTAGE = 12, F_UPDATE_FRACTION = .03;
+        // TODO: Confirm idle flywheel prespin RPM
         public static double PRESPIN_RPM = 0; // armed with no valid shot yet: spin here; 0 = wait for a solution. Afterwards the last valid RPM is held.
         public static boolean COAST_IDLE = true; // idle = RUN_WITHOUT_ENCODER + FLOAT + power 0
-        public static double ABORT_SPIN_S = .3; // keep wheel spinning after an aborted pulse
+        // TODO: Confirm flywheel spin duration in seconds following an aborted pulse
+        public static double ABORT_SPIN_S = .5; // keep wheel spinning after an aborted pulse
+        // TODO: Confirm RPM error deadband tolerance
         public static double RPM_DEADBAND = 15;
+        // TODO: Confirm minimum flywheel RPM required for manual feeding
         public static double MANUAL_FEED_MIN_RPM = 214; // manual mode feeds above this (FieldC: 100 ticks/s = 214 RPM at 28 ticks/rev)
+
         // ---- hood ----
+        // TODO: Confirm hood settling time, deadband, readiness tolerance, and step size
         public static double HOOD_SETTLE_S = .25, HOOD_DEADBAND = .3, HOOD_READY_TOL = .7, HOOD_SETTLE_STEP = 2;
+
         // ---- feed timing: PRECISION (pollen = unprefixed, nectar = NECTAR_) ----
+        // TODO: Measure and confirm delay in seconds from feeder command to ball release
         public static double RELEASE_DELAY = .10; // feeder command to ball release, seconds
+        // TODO: Tune and confirm Pollen feed motor power, pulse duration, recovery time, ready time, and RPM tolerance
         public static double FEED_POWER = 1, FEED_PULSE_S = .10, RECOVERY_S = .25, READY_S = .12, RPM_TOL = 60;
+        // TODO: Tune and confirm Nectar feed pulse duration, recovery time, ready time, and RPM tolerance
         public static double NECTAR_FEED_PULSE_S = .10, NECTAR_RECOVERY_S = .25, NECTAR_READY_S = .12, NECTAR_RPM_TOL = 60;
+        // TODO: Confirm minimum feeder-off interval between pulses
         public static double MIN_OFF_S = .03; // minimum feeder-off time between pulses in any mode
+
         // ---- feed timing: RAPID (target ~0.6 s / 4 balls excluding spin-up; unmeasured) ----
+        // TODO: Tune and confirm Rapid mode Pollen pulse duration, off time, and allowed RPM drop
         public static double RAPID_PULSE_S = .09, RAPID_OFF_S = .06, RAPID_RPM_DROP = 250;
+        // TODO: Tune and confirm Rapid mode Nectar pulse duration, off time, and allowed RPM drop
         public static double NECTAR_RAPID_PULSE_S = .10, NECTAR_RAPID_OFF_S = .07, NECTAR_RAPID_RPM_DROP = 300;
+        // TODO: Confirm whether feeder pulse should end early on loop timing overshoot
         public static boolean FEED_END_EARLY = true; // end pulse when the next loop would overshoot more than this one undershoots
+
         // ---- SOTM / solver ----
+        // TODO: Confirm target aperture safety clearance margin in inches
         public static double MARGIN = 1; // extra aperture clearance, inches
+        // TODO: Confirm maximum allowable pose age in seconds for shot solver
         public static double MAX_POSE_AGE_S = .12; // reject stale odometry before feeding
+        // TODO: Tune and confirm SOTM motion boundaries (max lead, angular vel, speed limits, lateral tolerance)
         public static double MAX_LEAD = 60, MAX_OMEGA = 1.5, MAX_STATIC_SPEED = 2, MAX_SPEED = 60, LATERAL_TOL = 1.5;
+        // TODO: Tune and confirm motion velocity deadbands and filter time constant
         public static double VELOCITY_DEADBAND = 1, OMEGA_DEADBAND = .04, VELOCITY_FILTER_TAU = .035;
+        // TODO: Confirm velocity spike threshold, gain factor, and max delta time
         public static double VELOCITY_JUMP = 10, VELOCITY_JUMP_GAIN = .8, MOTION_MAX_DT = .2;
+        // TODO: Confirm acceleration calculation enable flag, filter tau, max linear & angular acceleration
         public static boolean USE_ACCELERATION = false;
         public static double ACCEL_FILTER_TAU = .08, MAX_ACCEL = 150, MAX_ALPHA = 8;
+        // TODO: Confirm numerical trajectory solver iteration steps and tolerance thresholds
         public static int ROOT_SCAN = 48, HEADING_ITERS = 30, BISECT_ITERS = 35;
         public static double ROOT_TOL = .02, ROOT_ACCEPT_TOL = .03;
+        // TODO: Confirm trajectory grid search time budget, frequency, grid step, and scoring weights
         public static double SOLVER_BUDGET_MS = 2; // per-loop budget for the outward grid (spread over loops, paused while feeding); center/cached always solved
         public static double OPTIMIZER_HZ = 15, GRID_STEP = 1.5, SCORE_A = 100, SCORE_B = 80;
         public static int GRID_RADIUS = 4;
         public static Interp TABLE_INTERP = Interp.PCHIP;
         public static int POLY_DEGREE = 2; // applied when a profile is built
+
         // ---- vision tuning (checked only while a camera is enabled) ----
+        // TODO: Tune and confirm vision processing parameters (Kalman filter gates, age limits, z-height bounds, camera roll angles)
         public static double MAX_VISION_AGE = .25, VISION_HOLD = .45;
         public static double KALMAN_Q = .5, KALMAN_GATE = 16.27, VISION_MAX_SIGMA = 30;
         public static double CELL_CONSISTENCY = 8, VISION_Z_MIN = 45, VISION_Z_MAX = 75, VISION_MAX_OMEGA = 3;
@@ -138,7 +211,9 @@ public final class RobotConfig {
         public static double WEBCAM_SIGMA_BASE = 1, WEBCAM_SIGMA_RANGE = .0005, LL_SIGMA_BASE = 2, LL_SIGMA_RANGE = .0008;
         public static double CAMERA_MAX_RANGE = 120, WEBCAM_UP_ROLL = 70, WEBCAM_DOWN_ROLL = 110;
         public static double LL_MAX_STALE_MS = 150;
+
         // ---- calibration OpMode ----
+        // TODO: Confirm step sizes for manual shooter calibration OpMode
         public static double CAL_RPM_STEP = 100, CAL_RPM_FINE_STEP = 25, CAL_HOOD_STEP = 1;
     }
 

@@ -19,7 +19,7 @@ import com.pedropathing.paths.Path;
  */
 public class AutoPaths_MOD2 {
 
-    public static double MIRROR_LINE = 70.75;   // field center (141.5 x 141.5). Red = blue rotated 180 deg about (70.75, 70.75): the BioBuzz field is rotationally symmetric
+    public static double MIRROR_LINE = 72;   // hopefully made field 144x144
 
     // ========================= POSES (x, y, heading in degrees) =========================
     public final Pose startPose;

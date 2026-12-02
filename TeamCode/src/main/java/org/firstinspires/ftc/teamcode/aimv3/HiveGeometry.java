@@ -25,13 +25,13 @@ public final class HiveGeometry {
             this.center = center;
             axis = new Vec(Math.cos(PIVOT_AXIS_RAD), Math.sin(PIVOT_AXIS_RAD), 0);
             outward = new Vec(-axis.y * sign, axis.x * sign, 0);
-            double a = Math.toRadians(OPENING_PLANE_DEG);
-            tangent = outward.mul(Math.cos(a)).add(new Vec(0, 0, -Math.sin(a)));
-            normal = outward.mul(Math.sin(a)).add(new Vec(0, 0, Math.cos(a)));
+            double planeAngleRad = Math.toRadians(OPENING_PLANE_DEG);
+            tangent = outward.mul(Math.cos(planeAngleRad)).add(new Vec(0, 0, -Math.sin(planeAngleRad)));
+            normal = outward.mul(Math.sin(planeAngleRad)).add(new Vec(0, 0, Math.cos(planeAngleRad)));
         }
 
-        public Vec point(double a, double b) {
-            return center.add(axis.mul(a)).add(tangent.mul(b));
+        public Vec point(double axisOffset, double tangentOffset) {
+            return center.add(axis.mul(axisOffset)).add(tangent.mul(tangentOffset));
         }
     }
 
@@ -58,71 +58,71 @@ public final class HiveGeometry {
     /**
      * Signed clearance to all inscribed polygon edges, in inches.
      */
-    public static double clearance(double a, double b) {
-        if (!Double.isFinite(a) || !Double.isFinite(b)) return Double.NEGATIVE_INFINITY;
-        double min = Double.POSITIVE_INFINITY;
+    public static double clearance(double axisOffset, double tangentOffset) {
+        if (!Double.isFinite(axisOffset) || !Double.isFinite(tangentOffset)) return Double.NEGATIVE_INFINITY;
+        double minClearance = Double.POSITIVE_INFINITY;
         for (int i = 0; i < RIM.length; i++) {
-            double[] p = RIM[i], q = RIM[(i + 1) % RIM.length];
-            double dx = q[0] - p[0], dy = q[1] - p[1];
-            min = Math.min(min, (-dy * (a - p[0]) + dx * (b - p[1])) / Math.hypot(dx, dy));
+            double[] pointP = RIM[i], pointQ = RIM[(i + 1) % RIM.length];
+            double dx = pointQ[0] - pointP[0], dy = pointQ[1] - pointP[1];
+            minClearance = Math.min(minClearance, (-dy * (axisOffset - pointP[0]) + dx * (tangentOffset - pointP[1])) / Math.hypot(dx, dy));
         }
-        return min;
+        return minClearance;
     }
 
-    public static boolean passage(Cell c, Vec entry, Vec velocity, double radius) {
-        return passage(c, entry, velocity, radius, depth());
+    public static boolean passage(Cell cell, Vec entry, Vec velocity, double radius) {
+        return passage(cell, entry, velocity, radius, depth());
     }
 
-    static boolean passage(Cell c, Vec entry, Vec velocity, double radius, boolean depth) {
-        if (!entry.finite() || !velocity.finite() || !Double.isFinite(radius) || radius <= 0 || velocity.z >= 0 || velocity.dot(c.normal) >= -1)
+    static boolean passage(Cell cell, Vec entry, Vec velocity, double radius, boolean enableDepth) {
+        if (!entry.finite() || !velocity.finite() || !Double.isFinite(radius) || radius <= 0 || velocity.z >= 0 || velocity.dot(cell.normal) >= -1)
             return false;
-        Vec r = entry.sub(c.center);
-        double pad = radius + MARGIN;
-        if (Math.abs(r.dot(c.normal)) > .05 || clearance(r.dot(c.axis), r.dot(c.tangent)) < pad)
+        Vec relPos = entry.sub(cell.center);
+        double padding = radius + MARGIN;
+        if (Math.abs(relPos.dot(cell.normal)) > .05 || clearance(relPos.dot(cell.axis), relPos.dot(cell.tangent)) < padding)
             return false;
-        if (!depth) return true;
+        if (!enableDepth) return true;
         // Sphere first contacts the back skin when its center is radius away. Verify the full
         // center trajectory from front-plane crossing until back contact against every side plane.
         // This intentionally rejects wall-first/bouncing shots rather than predicting their outcomes.
-        double t = depthTime(c, velocity, radius);
-        if (!Double.isFinite(t) || t <= 0) return false;
-        double a = r.dot(c.axis), b = r.dot(c.tangent), va = velocity.dot(c.axis), vb = velocity.dot(c.tangent);
-        double aa = -ShotSolver.G * c.axis.z, ab = -ShotSolver.G * c.tangent.z;
+        double timeToDepth = depthTime(cell, velocity, radius);
+        if (!Double.isFinite(timeToDepth) || timeToDepth <= 0) return false;
+        double axisPos = relPos.dot(cell.axis), tangentPos = relPos.dot(cell.tangent), axisVel = velocity.dot(cell.axis), tangentVel = velocity.dot(cell.tangent);
+        double axisAccel = -ShotSolver.G * cell.axis.z, tangentAccel = -ShotSolver.G * cell.tangent.z;
         for (int i = 0; i < RIM.length; i++) {
-            double[] p = RIM[i], q = RIM[(i + 1) % RIM.length];
-            double dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
-            double nx = -dy / l, ny = dx / l;
-            if (minimum(nx * (a - p[0]) + ny * (b - p[1]), nx * va + ny * vb, nx * aa + ny * ab, t) < pad)
+            double[] pointP = RIM[i], pointQ = RIM[(i + 1) % RIM.length];
+            double dx = pointQ[0] - pointP[0], dy = pointQ[1] - pointP[1], length = Math.hypot(dx, dy);
+            double normalX = -dy / length, normalY = dx / length;
+            if (minimum(normalX * (axisPos - pointP[0]) + normalY * (tangentPos - pointP[1]), normalX * axisVel + normalY * tangentVel, normalX * axisAccel + normalY * tangentAccel, timeToDepth) < padding)
                 return false;
         }
         return true;
     }
 
-    static double depthTime(Cell c, Vec velocity, double radius) {
-        double d = DEPTH - radius, vn = velocity.dot(c.normal), an = -ShotSolver.G * c.normal.z;
-        double disc = vn * vn - 2 * an * d;
-        return d <= 0 || vn >= 0 || disc < 0 ? Double.NaN : 2 * d / (-vn + Math.sqrt(disc));
+    static double depthTime(Cell cell, Vec velocity, double radius) {
+        double netDepth = DEPTH - radius, normalVel = velocity.dot(cell.normal), normalAccel = -ShotSolver.G * cell.normal.z;
+        double discriminant = normalVel * normalVel - 2 * normalAccel * netDepth;
+        return netDepth <= 0 || normalVel >= 0 || discriminant < 0 ? Double.NaN : 2 * netDepth / (-normalVel + Math.sqrt(discriminant));
     }
 
     /**
      * Angular impulse per unit mass assuming ball stops at back skin. Not a tipping probability.
      */
-    public static double impactProxy(Cell c, Vec entry, Vec velocity, double radius) {
-        double t = (depth()) ? depthTime(c, velocity, radius) : 0;
-        Vec g = new Vec(0, 0, -ShotSolver.G);
-        Vec impact = entry.add(velocity.mul(t)).add(g.mul(.5 * t * t)).sub(c.normal.mul(t > 0 ? radius : 0));
-        Vec v = velocity.add(g.mul(t));
-        double outward = impact.sub(c.center).dot(c.outward) + OPENING_OUTWARD;
-        double height = impact.z - PIVOT_HEIGHT;
-        return -outward * v.z + height * v.dot(c.outward);
+    public static double impactProxy(Cell cell, Vec entry, Vec velocity, double radius) {
+        double flightTime = (depth()) ? depthTime(cell, velocity, radius) : 0;
+        Vec gravityVec = new Vec(0, 0, -ShotSolver.G);
+        Vec impactPoint = entry.add(velocity.mul(flightTime)).add(gravityVec.mul(.5 * flightTime * flightTime)).sub(cell.normal.mul(flightTime > 0 ? radius : 0));
+        Vec impactVel = velocity.add(gravityVec.mul(flightTime));
+        double outwardDist = impactPoint.sub(cell.center).dot(cell.outward) + OPENING_OUTWARD;
+        double heightFromPivot = impactPoint.z - PIVOT_HEIGHT;
+        return -outwardDist * impactVel.z + heightFromPivot * impactVel.dot(cell.outward);
     }
 
-    static double minimum(double p, double v, double a, double t) {
-        double min = Math.min(p, p + v * t + .5 * a * t * t);
-        if (a > 0) {
-            double q = -v / a;
-            if (q > 0 && q < t) min = Math.min(min, p + v * q + .5 * a * q * q);
+    static double minimum(double pos, double vel, double accel, double duration) {
+        double minVal = Math.min(pos, pos + vel * duration + .5 * accel * duration * duration);
+        if (accel > 0) {
+            double extremumTime = -vel / accel;
+            if (extremumTime > 0 && extremumTime < duration) minVal = Math.min(minVal, pos + vel * extremumTime + .5 * accel * extremumTime * extremumTime);
         }
-        return min;
+        return minVal;
     }
 }

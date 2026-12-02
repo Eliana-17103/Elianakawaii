@@ -19,7 +19,7 @@ import java.util.Comparator;
 public final class LaunchTable {
     public enum Mode {LINEAR, PCHIP, POLY}
 
-    private final double[] x, y, slope;
+    private final double[] distances, values, slopes;
     private Mode mode = Mode.PCHIP;
     private double[] coef = new double[0];
     private final double xMid;
@@ -32,21 +32,22 @@ public final class LaunchTable {
         for (int i = 0; i < distances.length; i++)
             if (!Double.isFinite(distances[i]) || !Double.isFinite(values[i]))
                 throw new IllegalArgumentException("nonfinite calibration");
-        Integer[] idx = new Integer[distances.length];
-        for (int i = 0; i < idx.length; i++) idx[i] = i;
-        Arrays.sort(idx, Comparator.comparingDouble(i -> distances[i]));
-        x = new double[idx.length];
-        y = new double[idx.length];
-        for (int i = 0; i < idx.length; i++) {
-            x[i] = distances[idx[i]];
-            y[i] = values[idx[i]];
+
+        Integer[] indices = new Integer[distances.length];
+        for (int i = 0; i < indices.length; i++) indices[i] = i;
+        Arrays.sort(indices, Comparator.comparingDouble(i -> distances[i]));
+        this.distances = new double[indices.length];
+        this.values = new double[indices.length];
+        for (int i = 0; i < indices.length; i++) {
+            this.distances[i] = distances[indices[i]];
+            this.values[i] = values[indices[i]];
         }
-        for (int i = 1; i < x.length; i++)
-            if (!(x[i] > x[i - 1]))
-                throw new IllegalArgumentException("duplicate distance: " + x[i]);
-        slope = pchipSlopes(x, y);
-        xMid = 0.5 * (x[0] + x[x.length - 1]);
-        xScale = 0.5 * (x[x.length - 1] - x[0]);
+        for (int i = 1; i < this.distances.length; i++)
+            if (!(this.distances[i] > this.distances[i - 1]))
+                throw new IllegalArgumentException("duplicate distance: " + this.distances[i]);
+        slopes = pchipSlopes(this.distances, this.values);
+        xMid = 0.5 * (this.distances[0] + this.distances[this.distances.length - 1]);
+        xScale = 0.5 * (this.distances[this.distances.length - 1] - this.distances[0]);
         fitPoly(2);
     }
 
@@ -71,36 +72,36 @@ public final class LaunchTable {
     }
 
     public double minDistance() {
-        return x[0];
+        return distances[0];
     }
 
     public double maxDistance() {
-        return x[x.length - 1];
+        return distances[distances.length - 1];
     }
 
-    public boolean inRange(double d) {
-        return d >= x[0] && d <= x[x.length - 1];
+    public boolean inRange(double distance) {
+        return distance >= distances[0] && distance <= distances[distances.length - 1];
     }
 
-    public double get(double d) {
-        if (!Double.isFinite(d)) throw new IllegalArgumentException("nonfinite distance");
-        d = Math.max(x[0], Math.min(x[x.length - 1], d));
-        int i = segment(d);
+    public double get(double distance) {
+        if (!Double.isFinite(distance)) throw new IllegalArgumentException("nonfinite distance");
+        distance = Math.max(distances[0], Math.min(distances[distances.length - 1], distance));
+        int segIndex = segment(distance);
         switch (mode) {
             case LINEAR: {
-                double t = (d - x[i]) / (x[i + 1] - x[i]);
-                return y[i] + t * (y[i + 1] - y[i]);
+                double frac = (distance - distances[segIndex]) / (distances[segIndex + 1] - distances[segIndex]);
+                return values[segIndex] + frac * (values[segIndex + 1] - values[segIndex]);
             }
             case POLY: {
-                double u = (d - xMid) / xScale, r = 0;
-                for (int k = coef.length - 1; k >= 0; k--) r = r * u + coef[k];
-                return r;
+                double normalizedX = (distance - xMid) / xScale, evalResult = 0;
+                for (int k = coef.length - 1; k >= 0; k--) evalResult = evalResult * normalizedX + coef[k];
+                return evalResult;
             }
             default: { // PCHIP (cubic Hermite)
-                double h = x[i + 1] - x[i], t = (d - x[i]) / h;
-                double t2 = t * t, t3 = t2 * t;
-                return (2 * t3 - 3 * t2 + 1) * y[i] + (t3 - 2 * t2 + t) * h * slope[i]
-                        + (-2 * t3 + 3 * t2) * y[i + 1] + (t3 - t2) * h * slope[i + 1];
+                double step = distances[segIndex + 1] - distances[segIndex], frac = (distance - distances[segIndex]) / step;
+                double frac2 = frac * frac, frac3 = frac2 * frac;
+                return (2 * frac3 - 3 * frac2 + 1) * values[segIndex] + (frac3 - 2 * frac2 + frac) * step * slopes[segIndex]
+                        + (-2 * frac3 + 3 * frac2) * values[segIndex + 1] + (frac3 - frac2) * step * slopes[segIndex + 1];
             }
         }
     }
@@ -109,84 +110,84 @@ public final class LaunchTable {
      * RMS error of the current mode at the calibration points (0 for LINEAR/PCHIP; trend-fit error for POLY).
      */
     public double rmsError() {
-        double s = 0;
-        for (int i = 0; i < x.length; i++) {
-            double e = get(x[i]) - y[i];
-            s += e * e;
+        double sumSqErr = 0;
+        for (int i = 0; i < distances.length; i++) {
+            double err = get(distances[i]) - values[i];
+            sumSqErr += err * err;
         }
-        return Math.sqrt(s / x.length);
+        return Math.sqrt(sumSqErr / distances.length);
     }
 
     // ---------------- internals ----------------
-    private int segment(double d) {
-        int i = 0;
-        while (i < x.length - 2 && d > x[i + 1]) i++;
-        return i;
+    private int segment(double distance) {
+        int index = 0;
+        while (index < distances.length - 2 && distance > distances[index + 1]) index++;
+        return index;
     }
 
-    private static double[] pchipSlopes(double[] x, double[] y) {
-        int n = x.length;
-        double[] h = new double[n - 1], del = new double[n - 1], m = new double[n];
-        for (int k = 0; k < n - 1; k++) {
-            h[k] = x[k + 1] - x[k];
-            del[k] = (y[k + 1] - y[k]) / h[k];
+    private static double[] pchipSlopes(double[] distances, double[] values) {
+        int numPoints = distances.length;
+        double[] stepIntervals = new double[numPoints - 1], secantSlopes = new double[numPoints - 1], slopes = new double[numPoints];
+        for (int k = 0; k < numPoints - 1; k++) {
+            stepIntervals[k] = distances[k + 1] - distances[k];
+            secantSlopes[k] = (values[k + 1] - values[k]) / stepIntervals[k];
         }
-        if (n == 2) {
-            m[0] = m[1] = del[0];
-            return m;
+        if (numPoints == 2) {
+            slopes[0] = slopes[1] = secantSlopes[0];
+            return slopes;
         }
-        for (int k = 1; k < n - 1; k++) {
-            if (del[k - 1] * del[k] <= 0) m[k] = 0;          // local extremum or flat: no overshoot
+        for (int k = 1; k < numPoints - 1; k++) {
+            if (secantSlopes[k - 1] * secantSlopes[k] <= 0) slopes[k] = 0;          // local extremum or flat: no overshoot
             else {
-                double w1 = 2 * h[k] + h[k - 1], w2 = h[k] + 2 * h[k - 1];
-                m[k] = (w1 + w2) / (w1 / del[k - 1] + w2 / del[k]);
+                double weight1 = 2 * stepIntervals[k] + stepIntervals[k - 1], weight2 = stepIntervals[k] + 2 * stepIntervals[k - 1];
+                slopes[k] = (weight1 + weight2) / (weight1 / secantSlopes[k - 1] + weight2 / secantSlopes[k]);
             }
         }
-        m[0] = endSlope(h[0], h[1], del[0], del[1]);
-        m[n - 1] = endSlope(h[n - 2], h[n - 3], del[n - 2], del[n - 3]);
-        return m;
+        slopes[0] = endSlope(stepIntervals[0], stepIntervals[1], secantSlopes[0], secantSlopes[1]);
+        slopes[numPoints - 1] = endSlope(stepIntervals[numPoints - 2], stepIntervals[numPoints - 3], secantSlopes[numPoints - 2], secantSlopes[numPoints - 3]);
+        return slopes;
     }
 
-    private static double endSlope(double h0, double h1, double d0, double d1) {
-        double m = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
-        if (Math.signum(m) != Math.signum(d0)) return 0;
-        if (Math.signum(d0) != Math.signum(d1) && Math.abs(m) > 3 * Math.abs(d0)) return 3 * d0;
-        return m;
+    private static double endSlope(double h0, double h1, double secantSlope0, double secantSlope1) {
+        double slopeVal = ((2 * h0 + h1) * secantSlope0 - h0 * secantSlope1) / (h0 + h1);
+        if (Math.signum(slopeVal) != Math.signum(secantSlope0)) return 0;
+        if (Math.signum(secantSlope0) != Math.signum(secantSlope1) && Math.abs(slopeVal) > 3 * Math.abs(secantSlope0)) return 3 * secantSlope0;
+        return slopeVal;
     }
 
     /**
      * Least squares via normal equations on x scaled to [-1,1] (well-conditioned for degree <= 3).
      */
     private void fitPoly(int degree) {
-        int p = Math.max(1, Math.min(3, Math.min(degree, x.length - 1))) + 1;
-        double[][] A = new double[p][p + 1];
-        for (int i = 0; i < x.length; i++) {
-            double u = (x[i] - xMid) / xScale;
-            double[] pw = new double[2 * p - 1];
-            pw[0] = 1;
-            for (int k = 1; k < pw.length; k++) pw[k] = pw[k - 1] * u;
-            for (int r = 0; r < p; r++) {
-                for (int c = 0; c < p; c++) A[r][c] += pw[r + c];
-                A[r][p] += y[i] * pw[r];
+        int numTerms = Math.max(1, Math.min(3, Math.min(degree, distances.length - 1))) + 1;
+        double[][] augmentedMatrix = new double[numTerms][numTerms + 1];
+        for (int i = 0; i < distances.length; i++) {
+            double normalizedX = (distances[i] - xMid) / xScale;
+            double[] powers = new double[2 * numTerms - 1];
+            powers[0] = 1;
+            for (int k = 1; k < powers.length; k++) powers[k] = powers[k - 1] * normalizedX;
+            for (int row = 0; row < numTerms; row++) {
+                for (int col = 0; col < numTerms; col++) augmentedMatrix[row][col] += powers[row + col];
+                augmentedMatrix[row][numTerms] += values[i] * powers[row];
             }
         }
-        for (int c = 0; c < p; c++) {                         // Gaussian elimination, partial pivoting
-            int piv = c;
-            for (int r = c + 1; r < p; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
-            double[] tmp = A[c];
-            A[c] = A[piv];
-            A[piv] = tmp;
-            for (int r = c + 1; r < p; r++) {
-                double f = A[r][c] / A[c][c];
-                for (int k = c; k <= p; k++) A[r][k] -= f * A[c][k];
+        for (int col = 0; col < numTerms; col++) {                         // Gaussian elimination, partial pivoting
+            int pivotRow = col;
+            for (int row = col + 1; row < numTerms; row++) if (Math.abs(augmentedMatrix[row][col]) > Math.abs(augmentedMatrix[pivotRow][col])) pivotRow = row;
+            double[] tempRow = augmentedMatrix[col];
+            augmentedMatrix[col] = augmentedMatrix[pivotRow];
+            augmentedMatrix[pivotRow] = tempRow;
+            for (int row = col + 1; row < numTerms; row++) {
+                double factor = augmentedMatrix[row][col] / augmentedMatrix[col][col];
+                for (int k = col; k <= numTerms; k++) augmentedMatrix[row][k] -= factor * augmentedMatrix[col][k];
             }
         }
-        double[] sol = new double[p];
-        for (int r = p - 1; r >= 0; r--) {
-            double s = A[r][p];
-            for (int c = r + 1; c < p; c++) s -= A[r][c] * sol[c];
-            sol[r] = s / A[r][r];
+        double[] solution = new double[numTerms];
+        for (int row = numTerms - 1; row >= 0; row--) {
+            double sum = augmentedMatrix[row][numTerms];
+            for (int col = row + 1; col < numTerms; col++) sum -= augmentedMatrix[row][col] * solution[col];
+            solution[row] = sum / augmentedMatrix[row][row];
         }
-        coef = sol;
+        coef = solution;
     }
 }

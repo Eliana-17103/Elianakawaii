@@ -84,59 +84,59 @@ public final class ShotPipeline {
         pass = null;
     }
 
-    public Result update(Inputs in, long now) {
-        Result r = new Result();
-        ShotSolver.State state = in.state, raw = in.raw;
-        HiveTargetTracker tracker = in.tracker;
-        r.aimSettingsOk = aimValid();
-        r.aim = in.armed && state.finite() && r.aimSettingsOk && !in.override;
-        r.target = r.aimSettingsOk ? tracker.target(now) : HiveGeometry.nominal(tracker.sign());
-        double radius = in.ball == Calibration.Ball.NECTAR ? NECTAR_RADIUS : POLLEN_RADIUS;
-        long before = System.nanoTime();
-        if (r.aim) {
-            if (cachedSign != r.target.sign) {
+    public Result update(Inputs inputs, long nowNs) {
+        Result result = new Result();
+        ShotSolver.State state = inputs.state, rawState = inputs.raw;
+        HiveTargetTracker tracker = inputs.tracker;
+        result.aimSettingsOk = aimValid();
+        result.aim = inputs.armed && state.finite() && result.aimSettingsOk && !inputs.override;
+        result.target = result.aimSettingsOk ? tracker.target(nowNs) : HiveGeometry.nominal(tracker.sign());
+        double radius = inputs.ball == Calibration.Ball.NECTAR ? NECTAR_RADIUS : POLLEN_RADIUS;
+        long beforeNs = System.nanoTime();
+        if (result.aim) {
+            if (cachedSign != result.target.sign) {
                 invalidate();
-                cachedSign = r.target.sign;
+                cachedSign = result.target.sign;
             }
-            Calibration use = in.aimOnly ? null : in.profile;
-            if (use != null && outward()) {
+            Calibration useCalibration = inputs.aimOnly ? null : inputs.profile;
+            if (useCalibration != null && outward()) {
                 // Bounded per-loop cost: one slice of the grid pass, then aim with the cached (or center) point.
-                if (pass == null && in.searchAllowed && (lastSearch == 0 || now - lastSearch >= 1e9 / OPTIMIZER_HZ)) {
+                if (pass == null && inputs.searchAllowed && (lastSearch == 0 || nowNs - lastSearch >= 1e9 / OPTIMIZER_HZ)) {
                     pass = new ShotSolver.Search();
-                    pass.started = now;
-                    lastSearch = now;
+                    pass.started = nowNs;
+                    lastSearch = nowNs;
                 }
-                if (pass != null && in.searchAllowed && ShotSolver.searchSlice(pass, state, r.target, use, radius, in.sotm, (long) (SOLVER_BUDGET_MS * 1e6))) {
+                if (pass != null && inputs.searchAllowed && ShotSolver.searchSlice(pass, state, result.target, useCalibration, radius, inputs.sotm, (long) (SOLVER_BUDGET_MS * 1e6))) {
                     cachedUV = pass.bestUV();
-                    lastPassMs = (now - pass.started) * 1e-6;
+                    lastPassMs = (nowNs - pass.started) * 1e-6;
                     pass = null;
                 }
             }
-            r.shot = ShotSolver.solve(state, r.target, use, radius, in.sotm, use != null && outward() ? cachedUV : null);
+            result.shot = ShotSolver.solve(state, result.target, useCalibration, radius, inputs.sotm, useCalibration != null && outward() ? cachedUV : null);
             // A vision-corrected geometry can be temporarily infeasible even when odometry is valid.
-            HiveGeometry.Cell nominal = HiveGeometry.nominal(r.target.sign);
-            if (use != null && !r.shot.valid && r.target.center.sub(nominal.center).norm() > .01) {
-                ShotSolver.Solution fallback = ShotSolver.solve(state, nominal, use, radius, in.sotm, null);
-                if (fallback.valid) {
-                    r.shot = fallback;
-                    r.nominalFallback = true;
+            HiveGeometry.Cell nominalCell = HiveGeometry.nominal(result.target.sign);
+            if (useCalibration != null && !result.shot.valid && result.target.center.sub(nominalCell.center).norm() > .01) {
+                ShotSolver.Solution fallbackSolution = ShotSolver.solve(state, nominalCell, useCalibration, radius, inputs.sotm, null);
+                if (fallbackSolution.valid) {
+                    result.shot = fallbackSolution;
+                    result.nominalFallback = true;
                     cachedUV = null;
                 }
             }
         }
-        r.solveMs = (System.nanoTime() - before) * 1e-6;
-        r.searchPassMs = lastPassMs;
+        result.solveMs = (System.nanoTime() - beforeNs) * 1e-6;
+        result.searchPassMs = lastPassMs;
         // Spin authorization depends on odometry/field only, never on aim, vision or heading settings.
-        r.allowSpin = in.armed && raw.finite() && in.poseConfirmed && FIELD_VERIFIED && !in.aimOnly;
-        boolean trajectory = r.shot != null && r.shot.valid;
-        r.poseFresh = (System.nanoTime() - in.sampledAt) * 1e-9 <= MAX_POSE_AGE_S;
-        r.motionReady = r.poseFresh && trajectory && ShotSolver.ready(state, r.shot, in.sotm) && Math.abs(raw.omega) <= MAX_OMEGA && raw.v.xy() <= (in.sotm ? MAX_SPEED : MAX_STATIC_SPEED);
-        r.cellReady = tracker.confirmed(now) && (r.nominalFallback || !tracker.settling(now));
-        r.feedReady = r.allowSpin && r.aim && r.cellReady && r.motionReady && !in.changePending;
-        r.gate = !r.aimSettingsOk ? "invalid aim settings" : !in.armed ? "aim off" : in.override ? "manual turn override" : !raw.finite() ? "invalid odometry"
-                : !r.poseFresh ? "stale odometry sample" : in.aimOnly ? "aim only" : !in.poseConfirmed || !FIELD_VERIFIED ? "unverified pose/field"
-                : !r.cellReady ? "confirm cell / target settling" : !trajectory ? (r.shot == null ? "no shot" : r.shot.reason)
-                : !r.motionReady ? "heading / motion error" : in.changePending ? "release shoot to apply queued change" : "aim ready";
-        return r;
+        result.allowSpin = inputs.armed && rawState.finite() && inputs.poseConfirmed && FIELD_VERIFIED && !inputs.aimOnly;
+        boolean trajectoryValid = result.shot != null && result.shot.valid;
+        result.poseFresh = (System.nanoTime() - inputs.sampledAt) * 1e-9 <= MAX_POSE_AGE_S;
+        result.motionReady = result.poseFresh && trajectoryValid && ShotSolver.ready(state, result.shot, inputs.sotm) && Math.abs(rawState.omega) <= MAX_OMEGA && rawState.v.xy() <= (inputs.sotm ? MAX_SPEED : MAX_STATIC_SPEED);
+        result.cellReady = tracker.confirmed(nowNs) && (result.nominalFallback || !tracker.settling(nowNs));
+        result.feedReady = result.allowSpin && result.aim && result.cellReady && result.motionReady && !inputs.changePending;
+        result.gate = !result.aimSettingsOk ? "invalid aim settings" : !inputs.armed ? "aim off" : inputs.override ? "manual turn override" : !rawState.finite() ? "invalid odometry"
+                : !result.poseFresh ? "stale odometry sample" : inputs.aimOnly ? "aim only" : !inputs.poseConfirmed || !FIELD_VERIFIED ? "unverified pose/field"
+                : !result.cellReady ? "confirm cell / target settling" : !trajectoryValid ? (result.shot == null ? "no shot" : result.shot.reason)
+                : !result.motionReady ? "heading / motion error" : inputs.changePending ? "release shoot to apply queued change" : "aim ready";
+        return result;
     }
 }

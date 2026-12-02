@@ -27,19 +27,19 @@ public final class FeedProfile {
     }
 
     public static FeedProfile of(Calibration.Ball ball, RobotConfig.FireMode mode) {
-        boolean nectar = ball == Calibration.Ball.NECTAR;
-        double tol = nectar ? NECTAR_RPM_TOL : RPM_TOL, ready = nectar ? NECTAR_READY_S : READY_S;
+        boolean isNectar = ball == Calibration.Ball.NECTAR;
+        double rpmTolerance = isNectar ? NECTAR_RPM_TOL : RPM_TOL, readySeconds = isNectar ? NECTAR_READY_S : READY_S;
         if (mode == RobotConfig.FireMode.RAPID)
-            return new FeedProfile(mode, nectar ? NECTAR_RAPID_PULSE_S : RAPID_PULSE_S, Math.max(MIN_OFF_S, nectar ? NECTAR_RAPID_OFF_S : RAPID_OFF_S),
-                    ready, tol, nectar ? NECTAR_RAPID_RPM_DROP : RAPID_RPM_DROP, true);
-        return new FeedProfile(RobotConfig.FireMode.PRECISION, nectar ? NECTAR_FEED_PULSE_S : FEED_PULSE_S,
-                Math.max(MIN_OFF_S, nectar ? NECTAR_RECOVERY_S : RECOVERY_S), ready, tol, 0, false);
+            return new FeedProfile(mode, isNectar ? NECTAR_RAPID_PULSE_S : RAPID_PULSE_S, Math.max(MIN_OFF_S, isNectar ? NECTAR_RAPID_OFF_S : RAPID_OFF_S),
+                    readySeconds, rpmTolerance, isNectar ? NECTAR_RAPID_RPM_DROP : RAPID_RPM_DROP, true);
+        return new FeedProfile(RobotConfig.FireMode.PRECISION, isNectar ? NECTAR_FEED_PULSE_S : FEED_PULSE_S,
+                Math.max(MIN_OFF_S, isNectar ? NECTAR_RECOVERY_S : RECOVERY_S), readySeconds, rpmTolerance, 0, false);
     }
 
     /**
      * Lower bound on volley time excluding spin-up (first pulse readiness not included).
      */
-    public double minVolleyS(int n) {
-        return n <= 0 ? 0 : n * pulseS + (n - 1) * offS;
+    public double minVolleyS(int pulseCount) {
+        return pulseCount <= 0 ? 0 : pulseCount * pulseS + (pulseCount - 1) * offS;
     }
 }

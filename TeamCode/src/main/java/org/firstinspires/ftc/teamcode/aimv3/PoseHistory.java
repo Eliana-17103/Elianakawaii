@@ -7,37 +7,37 @@ import java.util.ArrayDeque;
  */
 public final class PoseHistory {
     private static final class Sample {
-        final long t;
-        final ShotSolver.State s;
+        final long timestampNs;
+        final ShotSolver.State state;
 
-        Sample(long t, ShotSolver.State s) {
-            this.t = t;
-            this.s = s;
+        Sample(long timestampNs, ShotSolver.State state) {
+            this.timestampNs = timestampNs;
+            this.state = state;
         }
     }
 
-    private final ArrayDeque<Sample> q = new ArrayDeque<>();
+    private final ArrayDeque<Sample> samplesQueue = new ArrayDeque<>();
 
     public void clear() {
-        q.clear();
+        samplesQueue.clear();
     }
 
-    public void add(long t, ShotSolver.State s) {
-        if (!s.finite()) return;
-        if (!q.isEmpty() && t <= q.getLast().t) return;
-        q.add(new Sample(t, s));
-        while (q.size() > 512 || t - q.getFirst().t > 1_000_000_000L) q.removeFirst();
+    public void add(long timestampNs, ShotSolver.State state) {
+        if (!state.finite()) return;
+        if (!samplesQueue.isEmpty() && timestampNs <= samplesQueue.getLast().timestampNs) return;
+        samplesQueue.add(new Sample(timestampNs, state));
+        while (samplesQueue.size() > 512 || timestampNs - samplesQueue.getFirst().timestampNs > 1_000_000_000L) samplesQueue.removeFirst();
     }
 
-    public ShotSolver.State at(long t) {
-        if (q.isEmpty() || t < q.getFirst().t || t > q.getLast().t) return null;
-        Sample prev = q.getFirst();
-        for (Sample next : q) {
-            if (next.t == t) return next.s;
-            if (next.t > t) {
-                double a = (t - prev.t) / (double) (next.t - prev.t);
-                ShotSolver.State p = prev.s, n = next.s;
-                return new ShotSolver.State(p.p.mul(1 - a).add(n.p.mul(a)), Vec.wrap(p.h + a * Vec.wrap(n.h - p.h)), p.v.mul(1 - a).add(n.v.mul(a)), p.omega * (1 - a) + n.omega * a);
+    public ShotSolver.State at(long targetTimestampNs) {
+        if (samplesQueue.isEmpty() || targetTimestampNs < samplesQueue.getFirst().timestampNs || targetTimestampNs > samplesQueue.getLast().timestampNs) return null;
+        Sample prev = samplesQueue.getFirst();
+        for (Sample next : samplesQueue) {
+            if (next.timestampNs == targetTimestampNs) return next.state;
+            if (next.timestampNs > targetTimestampNs) {
+                double alpha = (targetTimestampNs - prev.timestampNs) / (double) (next.timestampNs - prev.timestampNs);
+                ShotSolver.State prevState = prev.state, nextState = next.state;
+                return new ShotSolver.State(prevState.p.mul(1 - alpha).add(nextState.p.mul(alpha)), Vec.wrap(prevState.h + alpha * Vec.wrap(nextState.h - prevState.h)), prevState.v.mul(1 - alpha).add(nextState.v.mul(alpha)), prevState.omega * (1 - alpha) + nextState.omega * alpha);
             }
             prev = next;
         }

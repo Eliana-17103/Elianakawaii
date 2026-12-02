@@ -29,20 +29,21 @@ public final class HeadingLock {
     /**
      * Caps power that opposes the rotation only while that rotation is heading toward the target. Pure, testable.
      */
-    public static double limitBraking(double power, double omega, double headingError, double maxBraking) {
-        boolean opposesMotion = power * omega < 0, movingTowardTarget = omega * headingError > 0;
-        return opposesMotion && movingTowardTarget ? Control.clampBrakingPower(power, omega, maxBraking) : power;
+    public static double limitBraking(double turnPower, double angularVelocity, double headingError, double maxBraking) {
+        boolean opposesMotion = turnPower * angularVelocity < 0, movingTowardTarget = angularVelocity * headingError > 0;
+        return opposesMotion && movingTowardTarget ? Control.clampBrakingPower(turnPower, angularVelocity, maxBraking) : turnPower;
     }
 
-    public static double turn(Follower follower, ForesightConfig config, double targetHeading, double strength) {
-        double heading = follower.pose().heading(), omega = follower.velocity().omega;
-        if (!Double.isFinite(targetHeading) || !Double.isFinite(heading) || !Double.isFinite(omega))
+    public static double turn(Follower follower, ForesightConfig config, double targetHeading, double strengthMultiplier) {
+        double currentHeading = follower.pose().heading(), angularVelocity = follower.velocity().omega;
+        if (!Double.isFinite(targetHeading) || !Double.isFinite(currentHeading) || !Double.isFinite(angularVelocity))
             return 0;
-        Vector2D b = config.headingBrakeCoefficients.get();
-        double brakeDist = b.x() * omega + b.y() * omega * omega * Math.signum(omega);
-        double error = Angle.normalizeSigned(Angle.normalizeSigned(targetHeading - heading) - brakeDist);
-        double power = config.headingFeedback.get().calculate(0, error) * strength;
-        power = limitBraking(power, omega, Angle.normalizeSigned(targetHeading - heading), MAX_BRAKING_TURN);
-        return Double.isFinite(power) ? Math.max(-1, Math.min(1, power)) : 0;
+        Vector2D brakeCoeffs = config.headingBrakeCoefficients.get();
+        double brakeDist = brakeCoeffs.x() * angularVelocity +
+                brakeCoeffs.y() * angularVelocity * angularVelocity * Math.signum(angularVelocity);
+        double errorWithBrake = Angle.normalizeSigned(Angle.normalizeSigned(targetHeading - currentHeading) - brakeDist);
+        double turnPower = config.headingFeedback.get().calculate(0, errorWithBrake) * strengthMultiplier;
+        turnPower = limitBraking(turnPower, angularVelocity, Angle.normalizeSigned(targetHeading - currentHeading), MAX_BRAKING_TURN);
+        return Double.isFinite(turnPower) ? Math.max(-1, Math.min(1, turnPower)) : 0;
     }
 }

@@ -191,25 +191,23 @@ public final class BioBuzzTeleOp extends OpMode {
         }
         if (g2b.pressed(gamepad2.b)) tracker.confirmManual();
         if (g2a.pressed(gamepad2.a)) intake.toggleFlower();
-        if (g2lb.pressed(gamepad2.left_bumper))
-            requestedBall = requestedBall == Calibration.Ball.POLLEN ? Calibration.Ball.NECTAR : Calibration.Ball.POLLEN;
-        if (g2rb.pressed(gamepad2.right_bumper))
-            requestedFire = requestedFire == FireMode.PRECISION ? FireMode.RAPID : FireMode.PRECISION;
+        // TODO: confirm SOTM and other values
         if (g2right.pressed(gamepad2.dpad_right)) requestedSotm = !requestedSotm;
         if (g2back.pressed(gamepad2.back) && camera != null) {
             tracker.setEnabled(!tracker.enabled());
             pendingCamera = Collections.emptyList();
             cameraStatus = tracker.enabled() ? "ON" : "OFF";
         }
-        intake.setPower(gamepad2.right_trigger - gamepad2.left_trigger);
+        intake.setPower(gamepad1.right_trigger - gamepad1.left_trigger);
         ingestCamera(now);
 
         // ---------- gamepad 1: driver ----------
         if (g1b.pressed(gamepad1.b)) drive.toggleSlow();
         if (g1options.pressed(gamepad1.options)) drive.resetHeading();
         if (g1a.pressed(gamepad1.a)) defense.toggle();
-        if (g1up.pressed(gamepad1.dpad_up)) manualTps += MANUAL_STEP_TPS;
-        if (g1down.pressed(gamepad1.dpad_down)) manualTps -= MANUAL_STEP_TPS;
+        // TODO: confirm if: bottom two lines should be redundant for manualTps
+        // if (g1up.pressed(gamepad1.dpad_up)) manualTps += MANUAL_STEP_TPS;
+        // if (g1down.pressed(gamepad1.dpad_down)) manualTps -= MANUAL_STEP_TPS;
         manualTps = Math.max(MANUAL_MIN_TPS, Math.min(MANUAL_MAX_TPS, manualTps));
         boolean shootHeld = gamepad1.left_bumper, manualSpin = gamepad1.right_bumper;
 

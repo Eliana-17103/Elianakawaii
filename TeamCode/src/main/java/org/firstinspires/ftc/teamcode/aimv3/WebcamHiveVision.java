@@ -22,13 +22,13 @@ public final class WebcamHiveVision implements VisionSource {
     private final VisionPortal portal;
     private final AprilTagProcessor processor;
 
-    public WebcamHiveVision(HardwareMap hw) {
+    public WebcamHiveVision(HardwareMap hardwareMap) {
         AprilTagProcessor.Builder builder = new AprilTagProcessor.Builder().setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
                 .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES);
         if (Double.isFinite(WEBCAM_FX) && Double.isFinite(WEBCAM_FY) && Double.isFinite(WEBCAM_CX) && Double.isFinite(WEBCAM_CY) && WEBCAM_FX > 0 && WEBCAM_FY > 0)
             builder.setLensIntrinsics(WEBCAM_FX, WEBCAM_FY, WEBCAM_CX, WEBCAM_CY);
         processor = builder.build();
-        portal = new VisionPortal.Builder().setCamera(hw.get(WebcamName.class, WEBCAM))
+        portal = new VisionPortal.Builder().setCamera(hardwareMap.get(WebcamName.class, WEBCAM))
                 .setCameraResolution(new Size(WEBCAM_WIDTH, WEBCAM_HEIGHT)).addProcessor(processor).build();
     }
 
@@ -40,32 +40,32 @@ public final class WebcamHiveVision implements VisionSource {
     }
 
     public List<Observation> poll() {
-        List<Observation> out = new ArrayList<>();
-        List<AprilTagDetection> ds = processor.getFreshDetections();
-        if (ds == null) return out;
-        for (AprilTagDetection d : ds) {
-            if (!(d instanceof AprilTagClusterDetection) || d.ftcPose == null) continue;
-            AprilTagClusterDetection c = (AprilTagClusterDetection) d;
-            if (c.metadata == null || c.metadata.name == null) continue;
-            String name = c.metadata.name.toUpperCase(Locale.ROOT);
+        List<Observation> observations = new ArrayList<>();
+        List<AprilTagDetection> detections = processor.getFreshDetections();
+        if (detections == null) return observations;
+        for (AprilTagDetection detection : detections) {
+            if (!(detection instanceof AprilTagClusterDetection) || detection.ftcPose == null) continue;
+            AprilTagClusterDetection cluster = (AprilTagClusterDetection) detection;
+            if (cluster.metadata == null || cluster.metadata.name == null) continue;
+            String name = cluster.metadata.name.toUpperCase(Locale.ROOT);
             if (!name.startsWith(alliance().name())) continue;
             if (!name.contains("AUDIENCE") && !name.contains("SCORING")) continue;
-            double roll = Math.abs(d.ftcPose.roll);
-            if (!Double.isFinite(roll) || !Double.isFinite(d.ftcPose.range) || d.ftcPose.range > CAMERA_MAX_RANGE)
+            double rollDegrees = Math.abs(detection.ftcPose.roll);
+            if (!Double.isFinite(rollDegrees) || !Double.isFinite(detection.ftcPose.range) || detection.ftcPose.range > CAMERA_MAX_RANGE)
                 continue;
             // Wider margin than official 90 degree boundary; ambiguous treated as not up.
-            Orientation up = roll < WEBCAM_UP_ROLL ? Orientation.UP : roll > WEBCAM_DOWN_ROLL ? Orientation.DOWN : Orientation.UNKNOWN;
-            Vec point = VisionSource.cameraToRobot(new Vec(d.ftcPose.y, -d.ftcPose.x, d.ftcPose.z));
+            Orientation orientation = rollDegrees < WEBCAM_UP_ROLL ? Orientation.UP : rollDegrees > WEBCAM_DOWN_ROLL ? Orientation.DOWN : Orientation.UNKNOWN;
+            Vec robotPoint = VisionSource.cameraToRobot(new Vec(detection.ftcPose.y, -detection.ftcPose.x, detection.ftcPose.z));
             // Field inherited in SDK 11; reflection avoids relying on an unverified SDK 12 field declaration.
             // Fail closed, never substitute receipt time if unavailable.
-            long capture;
+            long frameCaptureNs;
             try {
-                capture = d.getClass().getField("frameAcquisitionNanoTime").getLong(d);
+                frameCaptureNs = detection.getClass().getField("frameAcquisitionNanoTime").getLong(detection);
             } catch (ReflectiveOperationException e) {
                 continue;
             }
-            out.add(new Observation(HiveGeometry.cellSign(name.contains("AUDIENCE")), up, point, new Vec(0, 0, 0), capture, WEBCAM_SIGMA_BASE + WEBCAM_SIGMA_RANGE * d.ftcPose.range * d.ftcPose.range));
+            observations.add(new Observation(HiveGeometry.cellSign(name.contains("AUDIENCE")), orientation, robotPoint, new Vec(0, 0, 0), frameCaptureNs, WEBCAM_SIGMA_BASE + WEBCAM_SIGMA_RANGE * detection.ftcPose.range * detection.ftcPose.range));
         }
-        return out;
+        return observations;
     }
 }

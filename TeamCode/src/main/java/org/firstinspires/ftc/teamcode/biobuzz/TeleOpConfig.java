@@ -69,7 +69,7 @@ public final class TeleOpConfig {
         /**
          * Blue Auto start (launcher heading). Red is this rotated 180 deg about FIELD_CENTER (the field is rotationally symmetric).
          */
-        public static double BLUE_START_X = 82.5, BLUE_START_Y = 132.4, BLUE_START_HEADING_DEG = -90, FIELD_CENTER = 70.75;
+        public static double BLUE_START_X = 82.5, BLUE_START_Y = 132.4, BLUE_START_HEADING_DEG = -90, FIELD_CENTER = 72;
         /**
          * Where the robot actually sits, in Pedro inches/degrees (launcher heading). NaN = Auto handoff, else the alliance's Auto start.
          */

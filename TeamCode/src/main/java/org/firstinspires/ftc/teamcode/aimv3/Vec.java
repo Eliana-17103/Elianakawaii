@@ -12,20 +12,20 @@ public final class Vec {
         this.z = z;
     }
 
-    public Vec add(Vec v) {
-        return new Vec(x + v.x, y + v.y, z + v.z);
+    public Vec add(Vec other) {
+        return new Vec(x + other.x, y + other.y, z + other.z);
     }
 
-    public Vec sub(Vec v) {
-        return new Vec(x - v.x, y - v.y, z - v.z);
+    public Vec sub(Vec other) {
+        return new Vec(x - other.x, y - other.y, z - other.z);
     }
 
-    public Vec mul(double k) {
-        return new Vec(k * x, k * y, k * z);
+    public Vec mul(double scalar) {
+        return new Vec(scalar * x, scalar * y, scalar * z);
     }
 
-    public double dot(Vec v) {
-        return x * v.x + y * v.y + z * v.z;
+    public double dot(Vec other) {
+        return x * other.x + y * other.y + z * other.z;
     }
 
     public double norm() {
@@ -36,25 +36,25 @@ public final class Vec {
         return Math.hypot(x, y);
     }
 
-    public Vec yaw(double a) {
-        double c = Math.cos(a), s = Math.sin(a);
-        return new Vec(c * x - s * y, s * x + c * y, z);
+    public Vec yaw(double angleRad) {
+        double cosAngle = Math.cos(angleRad), sinAngle = Math.sin(angleRad);
+        return new Vec(cosAngle * x - sinAngle * y, sinAngle * x + cosAngle * y, z);
     }
 
-    public Vec pitch(double a) {
-        double c = Math.cos(a), s = Math.sin(a);
-        return new Vec(c * x - s * z, y, s * x + c * z);
+    public Vec pitch(double angleRad) {
+        double cosAngle = Math.cos(angleRad), sinAngle = Math.sin(angleRad);
+        return new Vec(cosAngle * x - sinAngle * z, y, sinAngle * x + cosAngle * z);
     }
 
     public boolean finite() {
         return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z);
     }
 
-    public static double wrap(double a) {
-        return Math.atan2(Math.sin(a), Math.cos(a));
+    public static double wrap(double angleRad) {
+        return Math.atan2(Math.sin(angleRad), Math.cos(angleRad));
     }
 
-    public static double clamp(double v, double a, double b) {
-        return Math.max(a, Math.min(b, v));
+    public static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 }

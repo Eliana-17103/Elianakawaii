@@ -30,7 +30,7 @@ import com.pedropathing.math.Pose;
 
 public class SkeletonPaths_MOD2 {
 
-    public static double MIRROR_LINE = 70.75;   // field center (141.5 x 141.5). Red = blue rotated 180 deg about (70.75, 70.75): the BioBuzz field is rotationally symmetric
+    public static double MIRROR_LINE = 72;
 
     // ========================= POSES =========================
     public final Pose startPose;                        // LIVE: where the robot starts

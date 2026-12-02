@@ -16,12 +16,12 @@ public interface VisionSource extends AutoCloseable {
         public final long captureNs;
         public final double sigma;
 
-        public Observation(int sign, boolean up, Vec robotPoint, Vec worldOffset, long captureNs, double sigma) {
-            this(sign, up ? Orientation.UP : Orientation.DOWN, robotPoint, worldOffset, captureNs, sigma);
+        public Observation(int cellSign, boolean up, Vec robotPoint, Vec worldOffset, long captureNs, double sigma) {
+            this(cellSign, up ? Orientation.UP : Orientation.DOWN, robotPoint, worldOffset, captureNs, sigma);
         }
 
-        public Observation(int sign, Orientation orientation, Vec robotPoint, Vec worldOffset, long captureNs, double sigma) {
-            this.sign = sign;
+        public Observation(int cellSign, Orientation orientation, Vec robotPoint, Vec worldOffset, long captureNs, double sigma) {
+            this.sign = cellSign;
             this.orientation = orientation;
             this.up = orientation == Orientation.UP;
             this.robotPoint = robotPoint;
