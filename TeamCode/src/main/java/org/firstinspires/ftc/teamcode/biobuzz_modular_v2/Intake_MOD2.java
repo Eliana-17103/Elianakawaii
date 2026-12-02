@@ -11,9 +11,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * Intake motor + left/right intake servos (right servo is reversed).
- *
- *   Direct methods (TeleOp):  setPower(p), halt(), setServosEnabled(on)
- *   Ivy commands (Auto):      collect(), eject(), off(), collectFor(ms)
+ * <p>
+ * Direct methods (TeleOp):  setPower(p), halt(), setServosEnabled(on)
+ * Ivy commands (Auto):      collect(), eject(), off(), collectFor(ms)
  */
 public class Intake_MOD2 {
 
@@ -25,16 +25,20 @@ public class Intake_MOD2 {
     private double power = 0;
 
     public Intake_MOD2(HardwareMap hardwareMap) {
-        motor      = hardwareMap.get(DcMotor.class, "intake");
-        leftServo  = hardwareMap.get(CRServo.class, "left_intake_servo");
+        motor = hardwareMap.get(DcMotor.class, "intake");
+        leftServo = hardwareMap.get(CRServo.class, "left_intake_servo");
         rightServo = hardwareMap.get(CRServo.class, "right_intake_servo");
         rightServo.setDirection(DcMotor.Direction.REVERSE);
     }
 
     // ============ Direct methods (TeleOp) ============
-    public void setServosEnabled(boolean enabled) { servosEnabled = enabled; }
+    public void setServosEnabled(boolean enabled) {
+        servosEnabled = enabled;
+    }
 
-    /** Positive = pull balls in, negative = push balls out. */
+    /**
+     * Positive = pull balls in, negative = push balls out.
+     */
     public void setPower(double p) {
         power = p;
         motor.setPower(p);
@@ -52,14 +56,26 @@ public class Intake_MOD2 {
     }
 
     // ============ Ivy commands (Auto) ============
-    public Command collect() { return instant(() -> setPower(COLLECT_POWER)); }
-    public Command eject()   { return instant(() -> setPower(-COLLECT_POWER)); }
-    public Command off()     { return instant(this::halt); }
+    public Command collect() {
+        return instant(() -> setPower(COLLECT_POWER));
+    }
 
-    /** Intake for a set time, then stop. */
+    public Command eject() {
+        return instant(() -> setPower(-COLLECT_POWER));
+    }
+
+    public Command off() {
+        return instant(this::halt);
+    }
+
+    /**
+     * Intake for a set time, then stop.
+     */
     public Command collectFor(int ms) {
         return sequential(collect(), waitMs(ms), off());
     }
 
-    public String status() { return String.format("%.2f", power); }
+    public String status() {
+        return String.format("%.2f", power);
+    }
 }

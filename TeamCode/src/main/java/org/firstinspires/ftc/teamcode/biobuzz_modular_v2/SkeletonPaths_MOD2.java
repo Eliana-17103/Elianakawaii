@@ -9,16 +9,6 @@
 // UNCHANGED BETWEEN AUTOS ARE OVERUSED. FIGURE THIS OUT BY 11/19.
 
 
-
-
-
-
-
-
-
-
-
-
 package org.firstinspires.ftc.teamcode.biobuzz_modular_v2;
 
 // ============================================================================================

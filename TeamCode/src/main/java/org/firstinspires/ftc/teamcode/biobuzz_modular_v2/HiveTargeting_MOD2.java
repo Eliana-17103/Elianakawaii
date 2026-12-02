@@ -3,14 +3,16 @@ package org.firstinspires.ftc.teamcode.biobuzz_modular_v2;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 
-/** Alliance / hive selection and "turn to face the hive" (uses Pedro's hold, like your original). */
+/**
+ * Alliance / hive selection and "turn to face the hive" (uses Pedro's hold, like your original).
+ */
 public class HiveTargeting_MOD2 {
 
     // ---- hive coordinates (red values are still placeholders, as in your original) ----
-    public static double BLUEHIVE1_X = 84,   BLUEHIVE1_Y = 86;
-    public static double BLUEHIVE2_X = 84,   BLUEHIVE2_Y = 55;
-    public static double REDHIVE1_X  = 57.5, REDHIVE1_Y  = 60;
-    public static double REDHIVE2_X  = 57.5, REDHIVE2_Y  = 86;
+    public static double BLUEHIVE1_X = 84, BLUEHIVE1_Y = 86;
+    public static double BLUEHIVE2_X = 84, BLUEHIVE2_Y = 55;
+    public static double REDHIVE1_X = 57.5, REDHIVE1_Y = 60;
+    public static double REDHIVE2_X = 57.5, REDHIVE2_Y = 86;
 
     public static double HEADING_TOLERANCE = Math.toRadians(2);
     public static double CANCEL_STICK_PUSH = 0.3;   // push a stick past this to cancel the turn
@@ -21,12 +23,23 @@ public class HiveTargeting_MOD2 {
     private boolean turning = false;
     private double targetHeading = 0, headingError = 0;
 
-    public HiveTargeting_MOD2() { updateCoordinates(); }
+    public HiveTargeting_MOD2() {
+        updateCoordinates();
+    }
 
-    public boolean isRed()     { return red; }
-    public boolean isTurning() { return turning; }
+    public boolean isRed() {
+        return red;
+    }
 
-    public void toggleAlliance() { red = !red; secondHive = false; updateCoordinates(); }
+    public boolean isTurning() {
+        return turning;
+    }
+
+    public void toggleAlliance() {
+        red = !red;
+        secondHive = false;
+        updateCoordinates();
+    }
 
     public void toggleHive() {
         if (turning) return;            // don't switch targets mid-turn
@@ -36,15 +49,17 @@ public class HiveTargeting_MOD2 {
 
     private void updateCoordinates() {
         if (red) {
-            hiveX = secondHive ? REDHIVE2_X  : REDHIVE1_X;
-            hiveY = secondHive ? REDHIVE2_Y  : REDHIVE1_Y;
+            hiveX = secondHive ? REDHIVE2_X : REDHIVE1_X;
+            hiveY = secondHive ? REDHIVE2_Y : REDHIVE1_Y;
         } else {
             hiveX = secondHive ? BLUEHIVE2_X : BLUEHIVE1_X;
             hiveY = secondHive ? BLUEHIVE2_Y : BLUEHIVE1_Y;
         }
     }
 
-    /** Start turning to face the hive. */
+    /**
+     * Start turning to face the hive.
+     */
     public void startTurn(Follower follower) {
         if (turning) return;
         Pose p = follower.pose();
@@ -53,7 +68,9 @@ public class HiveTargeting_MOD2 {
         turning = true;
     }
 
-    /** Call every loop. Ends the turn when lined up, or when the driver pushes a stick. */
+    /**
+     * Call every loop. Ends the turn when lined up, or when the driver pushes a stick.
+     */
     public void update(Follower follower, double stickPush) {
         if (!turning) return;
         headingError = GlobalState_MOD2.wrap(targetHeading - follower.pose().heading());

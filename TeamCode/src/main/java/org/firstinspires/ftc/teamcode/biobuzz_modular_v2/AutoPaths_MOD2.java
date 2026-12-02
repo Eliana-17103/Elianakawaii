@@ -8,12 +8,12 @@ import com.pedropathing.paths.Path;
 
 /**
  * ALL poses and paths for the main autonomous live here. This is the only file you edit to change a route.
- *
- *   new AutoPaths(false)  -> BLUE, exactly the numbers below
- *   new AutoPaths(true)   -> RED, every pose rotated 180 deg about the field center (position AND heading)
- *
+ * <p>
+ * new AutoPaths(false)  -> BLUE, exactly the numbers below
+ * new AutoPaths(true)   -> RED, every pose rotated 180 deg about the field center (position AND heading)
+ * <p>
  * Draw everything for BLUE. Red is made automatically.
- *
+ * <p>
  * TO CHANGE A ROUTE:   edit the numbers in the pose list.
  * TO ADD A NEW PATH:   1) add a pose (if you need a new place)   2) copy a path method and rename it.
  */
@@ -32,11 +32,11 @@ public class AutoPaths_MOD2 {
         PoseFactory p = PoseFactory.degrees();
         if (mirrorForRed) p = p.mirrorAroundPoint(MIRROR_LINE, MIRROR_LINE);
 
-        startPose   = p.of(82.5, 132.4, -90);
-        shootPose   = p.of(82.5, 123.5, -90);
+        startPose = p.of(82.5, 132.4, -90);
+        shootPose = p.of(82.5, 123.5, -90);
         controlPose = p.of(127.4, 103.9, 180);
-        parkPose    = p.of(127.5, 34.9, 180);
-        park2Pose   = p.of(127.5, 32, 180);
+        parkPose = p.of(127.5, 34.9, 180);
+        park2Pose = p.of(127.5, 32, 180);
     }
 
     // ========================= PATHS =========================

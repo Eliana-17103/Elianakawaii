@@ -54,8 +54,8 @@ public class BioBuzzPoopDookieMonsterBlue_MOD2 extends OpMode {
 
         launcher = new Launcher_MOD2(hardwareMap);
         transfer = new Transfer_MOD2(hardwareMap);
-        intake   = new Intake_MOD2(hardwareMap);
-        actions  = new Actions_MOD2(launcher, transfer, intake);
+        intake = new Intake_MOD2(hardwareMap);
+        actions = new Actions_MOD2(launcher, transfer, intake);
     }
 
     @Override
@@ -82,7 +82,8 @@ public class BioBuzzPoopDookieMonsterBlue_MOD2 extends OpMode {
     public void stop() {
         // Save where we ended up for TeleOp
         if (follower != null) GlobalState_MOD2.endPose = GlobalState_MOD2.copy(follower.pose());
-        if (follower != null) org.firstinspires.ftc.teamcode.aimv3.PoseStorage.save(follower.pose());   // pose handoff to BioBuzzTeleOp (aim)
+        if (follower != null)
+            org.firstinspires.ftc.teamcode.aimv3.PoseStorage.save(follower.pose());   // pose handoff to BioBuzzTeleOp (aim)
         if (imu != null) GlobalState_MOD2.endImuYaw = GlobalState_MOD2.yaw(imu);
         if (transfer != null) transfer.halt();
         if (launcher != null) launcher.halt();

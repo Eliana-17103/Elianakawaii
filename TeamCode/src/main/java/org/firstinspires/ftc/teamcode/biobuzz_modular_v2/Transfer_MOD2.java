@@ -10,9 +10,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * The transfer motor: pushes balls into the launcher.
- *
- *   Direct methods (TeleOp):  run(), halt()
- *   Ivy commands (Auto):      feed(), stopFeed(), feedFor(ms), feedFor()
+ * <p>
+ * Direct methods (TeleOp):  run(), halt()
+ * Ivy commands (Auto):      feed(), stopFeed(), feedFor(ms), feedFor()
  */
 public class Transfer_MOD2 {
 
@@ -27,14 +27,28 @@ public class Transfer_MOD2 {
     }
 
     // ============ Direct methods (TeleOp) ============
-    public void run()  { motor.setPower(POWER); running = true; }
-    public void halt() { motor.setPower(0);     running = false; }
+    public void run() {
+        motor.setPower(POWER);
+        running = true;
+    }
+
+    public void halt() {
+        motor.setPower(0);
+        running = false;
+    }
 
     // ============ Ivy commands (Auto) ============
-    public Command feed()     { return instant(this::run); }     // start (keeps running)
-    public Command stopFeed() { return instant(this::halt); }
+    public Command feed() {
+        return instant(this::run);
+    }     // start (keeps running)
 
-    /** Run for a set time, then stop. */
+    public Command stopFeed() {
+        return instant(this::halt);
+    }
+
+    /**
+     * Run for a set time, then stop.
+     */
     public Command feedFor(int ms) {
         return sequential(
                 instant(this::run),
@@ -42,7 +56,12 @@ public class Transfer_MOD2 {
                 instant(this::halt)
         );
     }
-    public Command feedFor() { return feedFor(RUN_MS); }
 
-    public String status() { return running ? "RUNNING" : "off"; }
+    public Command feedFor() {
+        return feedFor(RUN_MS);
+    }
+
+    public String status() {
+        return running ? "RUNNING" : "off";
+    }
 }

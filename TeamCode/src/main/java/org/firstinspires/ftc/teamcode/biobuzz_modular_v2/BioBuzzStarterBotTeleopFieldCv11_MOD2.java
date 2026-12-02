@@ -11,21 +11,21 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.Constants;
 
 /**
  * ===================== CONTROLS =====================
- *  GAMEPAD 1 (driver)
- *    Left stick ........ drive (field-centric)
- *    Right stick X ..... turn
- *    Right trigger ..... intake IN        Left trigger ..... intake OUT
- *    Right bumper ...... launcher (hold)  Left bumper ...... transfer (hold, only when launcher is at speed)
- *    D-pad up / down ... launcher faster / slower
- *    A ................. defense arm up/down
- *    B ................. slow mode on/off
- *    X ................. turn to face the hive
- *    Options ........... "robot is facing auto-start direction" (re-zero field-centric)
- *
- *  GAMEPAD 2 (operator)
- *    Y ................. switch Hive 1 / Hive 2
- *    Left bumper ....... transfer override (runs transfer even if launcher isn't "at speed")
- *    During INIT:  B = switch alliance,  X = use/ignore auto data
+ * GAMEPAD 1 (driver)
+ * Left stick ........ drive (field-centric)
+ * Right stick X ..... turn
+ * Right trigger ..... intake IN        Left trigger ..... intake OUT
+ * Right bumper ...... launcher (hold)  Left bumper ...... transfer (hold, only when launcher is at speed)
+ * D-pad up / down ... launcher faster / slower
+ * A ................. defense arm up/down
+ * B ................. slow mode on/off
+ * X ................. turn to face the hive
+ * Options ........... "robot is facing auto-start direction" (re-zero field-centric)
+ * <p>
+ * GAMEPAD 2 (operator)
+ * Y ................. switch Hive 1 / Hive 2
+ * Left bumper ....... transfer override (runs transfer even if launcher isn't "at speed")
+ * During INIT:  B = switch alliance,  X = use/ignore auto data
  * ====================================================
  */
 @TeleOp(name = "BioBuzz Mecanum TeleOp 1 FC v1.1", group = "TeleOp")
@@ -130,16 +130,18 @@ public class BioBuzzStarterBotTeleopFieldCv11_MOD2 extends LinearOpMode {
             intake.setPower(intakePower);
 
             // ---- launcher ----
-            if (speedUpButton.pressed(gamepad1.dpad_up))     launcher.bumpSetting(+1);
+            if (speedUpButton.pressed(gamepad1.dpad_up)) launcher.bumpSetting(+1);
             if (speedDownButton.pressed(gamepad1.dpad_down)) launcher.bumpSetting(-1);
-            if (launcherHeld) launcher.runAtSetting(); else launcher.halt();
+            if (launcherHeld) launcher.runAtSetting();
+            else launcher.halt();
 
             // ---- defense ----
             if (defenseButton.pressed(gamepad1.a)) defense.toggle();
 
             // ---- transfer: only feeds when the launcher is ready ----
             boolean launcherReady = launcher.atSpeed() || (transferOverride && launcher.isSpinning());
-            if (transferHeld && launcherReady) transfer.run(); else transfer.halt();
+            if (transferHeld && launcherReady) transfer.run();
+            else transfer.halt();
 
             // ---- telemetry ----
             telemetry.addData("Field-centric from auto", frame.isUsingAutoData());

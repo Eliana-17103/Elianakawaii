@@ -11,13 +11,13 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 /**
  * The flywheel launcher. Speeds are in encoder ticks per second.
- *
+ * <p>
  * TWO KINDS OF METHODS:
- *   Direct methods (TeleOp):  setVelocity(), halt(), bumpSetting()
- *   Ivy commands (Auto):      spinUp(), spinUp(tps), spinDown(), waitUntilReady()
- *
+ * Direct methods (TeleOp):  setVelocity(), halt(), bumpSetting()
+ * Ivy commands (Auto):      spinUp(), spinUp(tps), spinDown(), waitUntilReady()
+ * <p>
  * CALL update() EVERY LOOP (Auto and TeleOp). It handles battery sag, see below.
- *
+ * <p>
  * BATTERY SAG: as the battery drains, the same motor settings spin the flywheel slower. The
  * feedforward term F is scaled by NOMINAL_VOLTAGE / current voltage, so the shot speed
  * stays about the same from a full battery to a tired one.
@@ -56,7 +56,9 @@ public class Launcher_MOD2 {
         applyPidf(battery.getVoltage());
     }
 
-    /** Sets PIDF with F scaled for the current battery voltage. */
+    /**
+     * Sets PIDF with F scaled for the current battery voltage.
+     */
     private void applyPidf(double volts) {
         double scale = NOMINAL_VOLTAGE / Math.max(volts, 9.0);   // never divide by a tiny/bad reading
         if (scale < 0.85) scale = 0.85;                          // keep the correction reasonable
@@ -66,7 +68,9 @@ public class Launcher_MOD2 {
         appliedVolts = volts;
     }
 
-    /** Call every loop. Checks the battery about once a second and re-adjusts F if it changed. */
+    /**
+     * Call every loop. Checks the battery about once a second and re-adjusts F if it changed.
+     */
     public void update() {
         loopCount++;
         if (loopCount < 50) return;       // reading voltage every loop would be wasteful
@@ -76,13 +80,25 @@ public class Launcher_MOD2 {
     }
 
     // ============ Direct methods (TeleOp) ============
-    public void setVelocity(double tps) { target = tps; motor.setVelocity(tps); }
-    public void halt()                  { setVelocity(0); }
+    public void setVelocity(double tps) {
+        target = tps;
+        motor.setVelocity(tps);
+    }
 
-    /** Runs the flywheel at the driver's D-pad setting. */
-    public void runAtSetting()          { setVelocity(setting); }
+    public void halt() {
+        setVelocity(0);
+    }
 
-    /** direction: +1 faster, -1 slower. */
+    /**
+     * Runs the flywheel at the driver's D-pad setting.
+     */
+    public void runAtSetting() {
+        setVelocity(setting);
+    }
+
+    /**
+     * direction: +1 faster, -1 slower.
+     */
     public void bumpSetting(int direction) {
         setting += direction * STEP;
         if (setting > MAX_SETTING) setting = MAX_SETTING;
@@ -90,9 +106,17 @@ public class Launcher_MOD2 {
     }
 
     // ============ Ivy commands (Auto) ============
-    public Command spinUp()           { return instant(() -> setVelocity(AUTO_SPEED)); }
-    public Command spinUp(double tps) { return instant(() -> setVelocity(tps)); }
-    public Command spinDown()         { return instant(this::halt); }
+    public Command spinUp() {
+        return instant(() -> setVelocity(AUTO_SPEED));
+    }
+
+    public Command spinUp(double tps) {
+        return instant(() -> setVelocity(tps));
+    }
+
+    public Command spinDown() {
+        return instant(this::halt);
+    }
 
     /**
      * Finishes when the flywheel has held its target speed for STABLE_MS (or after READY_TIMEOUT_MS,
@@ -100,7 +124,10 @@ public class Launcher_MOD2 {
      */
     public Command waitUntilReady() {
         return Command.build()
-                .setStart(() -> { readyStartedAt = System.currentTimeMillis(); atSpeedSince = -1; })
+                .setStart(() -> {
+                    readyStartedAt = System.currentTimeMillis();
+                    atSpeedSince = -1;
+                })
                 .setExecute(() -> {
                     if (atSpeed()) {
                         if (atSpeedSince < 0) atSpeedSince = System.currentTimeMillis();
@@ -116,10 +143,21 @@ public class Launcher_MOD2 {
     }
 
     // ============ Status ============
-    public double getVelocity() { return motor.getVelocity(); }
-    public double getTarget()   { return target; }
-    public double getSetting()  { return setting; }
-    public boolean isSpinning() { return motor.getVelocity() > 100; }
+    public double getVelocity() {
+        return motor.getVelocity();
+    }
+
+    public double getTarget() {
+        return target;
+    }
+
+    public double getSetting() {
+        return setting;
+    }
+
+    public boolean isSpinning() {
+        return motor.getVelocity() > 100;
+    }
 
     public boolean atSpeed() {
         return target > 0 && Math.abs(motor.getVelocity() - target) <= AT_SPEED_TOLERANCE * target;

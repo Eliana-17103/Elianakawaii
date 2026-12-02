@@ -7,7 +7,7 @@ import com.pedropathing.ivy.Command;
 /**
  * Multi-step robot actions, built from the Intake / Transfer / Launcher commands.
  * Autos just call these (actions.shoot(), ...) so they stay short.
- *
+ * <p>
  * TO ADD A NEW ACTION: copy one of the methods below, rename it, and change the steps.
  */
 public class Actions_MOD2 {
@@ -22,8 +22,12 @@ public class Actions_MOD2 {
         this.intake = intake;
     }
 
-    /** Start the flywheel (it keeps spinning while the robot drives). */
-    public Command spinUp() { return launcher.spinUp(); }
+    /**
+     * Start the flywheel (it keeps spinning while the robot drives).
+     */
+    public Command spinUp() {
+        return launcher.spinUp();
+    }
 
     /**
      * Shoot, assuming spinUp() was already called: wait until the flywheel is at speed,
@@ -37,7 +41,9 @@ public class Actions_MOD2 {
         );
     }
 
-    /** For when the robot is already parked: spin up, then shoot. */
+    /**
+     * For when the robot is already parked: spin up, then shoot.
+     */
     public Command spinUpAndShoot() {
         return sequential(
                 launcher.spinUp(),
@@ -45,10 +51,16 @@ public class Actions_MOD2 {
         );
     }
 
-    /** Intake for a set time, then stop. */
-    public Command intakeFor(int ms) { return intake.collectFor(ms); }
+    /**
+     * Intake for a set time, then stop.
+     */
+    public Command intakeFor(int ms) {
+        return intake.collectFor(ms);
+    }
 
-    /** Everything off. */
+    /**
+     * Everything off.
+     */
     public Command stopAll() {
         return sequential(
                 launcher.spinDown(),

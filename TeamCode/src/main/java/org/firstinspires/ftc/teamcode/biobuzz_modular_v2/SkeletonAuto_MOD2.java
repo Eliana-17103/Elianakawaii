@@ -9,16 +9,6 @@
 // UNCHANGED BETWEEN AUTOS ARE OVERUSED. FIGURE THIS OUT BY 11/19.
 
 
-
-
-
-
-
-
-
-
-
-
 package org.firstinspires.ftc.teamcode.biobuzz_modular_v2;
 
 // ============================================================================================
@@ -215,7 +205,8 @@ public class SkeletonAuto_MOD2 extends OpMode {
     public void stop() {
         // Save where we ended up so TeleOp starts from the right place.
         if (follower != null) GlobalState_MOD2.endPose = GlobalState_MOD2.copy(follower.pose());
-        if (follower != null) org.firstinspires.ftc.teamcode.aimv3.PoseStorage.save(follower.pose());   // pose handoff to BioBuzzTeleOp (aim)
+        if (follower != null)
+            org.firstinspires.ftc.teamcode.aimv3.PoseStorage.save(follower.pose());   // pose handoff to BioBuzzTeleOp (aim)
         if (imu != null) GlobalState_MOD2.endImuYaw = GlobalState_MOD2.yaw(imu);
 
         // Turn mechanisms off (uncomment with the parts you use):

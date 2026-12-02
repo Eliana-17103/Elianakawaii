@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.pedro.procedures;
 
 import com.pedropathing.algorithm.Foresight;
