@@ -22,12 +22,12 @@ public final class HeadingLock {
     }
 
     /**
-     * Power opposing the current rotation is limited to this (Pedro main uses 0.3).
+     * Power opposing the current rotation is limited to this
      */
     public static double MAX_BRAKING_TURN = .3;
 
     /**
-     * Caps power that opposes the rotation only while that rotation is heading toward the target. Pure, testable.
+     * Caps power that opposes the rotation only while that rotation is heading toward the target.
      */
     public static double limitBraking(double turnPower, double angularVelocity, double headingError, double maxBraking) {
         boolean opposesMotion = turnPower * angularVelocity < 0, movingTowardTarget = angularVelocity * headingError > 0;
@@ -43,7 +43,8 @@ public final class HeadingLock {
                 brakeCoeffs.y() * angularVelocity * angularVelocity * Math.signum(angularVelocity);
         double errorWithBrake = Angle.normalizeSigned(Angle.normalizeSigned(targetHeading - currentHeading) - brakeDist);
         double turnPower = config.headingFeedback.get().calculate(0, errorWithBrake) * strengthMultiplier;
-        turnPower = limitBraking(turnPower, angularVelocity, Angle.normalizeSigned(targetHeading - currentHeading), MAX_BRAKING_TURN);
+        turnPower = limitBraking(turnPower, angularVelocity, Angle.normalizeSigned(targetHeading - currentHeading),
+                MAX_BRAKING_TURN);
         return Double.isFinite(turnPower) ? Math.max(-1, Math.min(1, turnPower)) : 0;
     }
 }
