@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
  * Minimal launcher / transfer / intake TeleOp, mapped to gamepad1 like BioBuzzTeleOp's manual mode.
  * <p>
  * GAMEPAD 1
- * Right / left trigger ... intake in / out
+ * Left / right trigger ... intake in / out (left trigger = negative power = in)
  * Right bumper ........... launcher spin (hold) at the D-pad speed
  * Left bumper ............ transfer feed (hold)
  * D-pad up / down ........ launcher speed +/- 20 ticks/s
@@ -18,7 +18,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @TeleOp(name = "Mechanism Test (launcher/transfer/intake)", group = "TeleOp")
 public final class SystemsTestTeleOp extends OpMode {
     private static final double START_TPS = 1320, MIN_TPS = 0, MAX_TPS = 2500, STEP_TPS = 20;
-    private static final double FEED_DIRECTION = -1; // matches RobotConfig.FEED_DIRECTION
+    private static final double FEED_DIRECTION = org.firstinspires.ftc.teamcode.aimv3.RobotConfig.FEED_DIRECTION;
 
     private DcMotorEx launcher;
     private DcMotor transfer, intake;
@@ -46,7 +46,8 @@ public final class SystemsTestTeleOp extends OpMode {
         lastDown = gamepad1.dpad_down;
         launcherTps = Math.max(MIN_TPS, Math.min(MAX_TPS, launcherTps));
 
-        intake.setPower(gamepad1.right_trigger - gamepad1.left_trigger);
+        // transfer feeding (LB): intake pushes along at ~50% inward
+        intake.setPower(IntakeSystem.withTransferAssist(gamepad1.right_trigger - gamepad1.left_trigger, gamepad1.left_bumper));
         launcher.setVelocity(gamepad1.right_bumper ? launcherTps : 0);
         transfer.setPower(gamepad1.left_bumper ? FEED_DIRECTION : 0);
 

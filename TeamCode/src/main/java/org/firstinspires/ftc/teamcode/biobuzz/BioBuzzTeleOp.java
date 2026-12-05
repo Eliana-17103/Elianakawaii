@@ -32,7 +32,7 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * B ................. slow mode          A ........ defense arm
  * Options ........... re-zero field-centric heading (robot's back faces away from you)
  * GAMEPAD 2 (operator)
- * Right / left trigger  intake in / out        A ...... flower intake up/down
+ * Left / right trigger  intake in / out        A ...... flower intake up/down
  * X ................. AIM toggle: turn toward target (disables gamepad 1 rotation while ON)
  * Y ................. switch hive cell (flip + confirm)     B ...... confirm current cell
  * Left bumper ....... POLLEN / NECTAR      Right bumper ... PRECISION / RAPID
@@ -198,7 +198,6 @@ public final class BioBuzzTeleOp extends OpMode {
             pendingCamera = Collections.emptyList();
             cameraStatus = tracker.enabled() ? "ON" : "OFF";
         }
-        intake.setPower(gamepad1.right_trigger - gamepad1.left_trigger);
         ingestCamera(now);
 
         // ---------- gamepad 1: driver ----------
@@ -257,6 +256,9 @@ public final class BioBuzzTeleOp extends OpMode {
             else
                 launcher.updateManual(manualTps * 60 / TICKS_PER_FLYWHEEL_REV, manualSpin, shootHeld, now);
         }
+        // Intake after the launcher so it follows this loop's transfer state: ~50% in while the transfer feeds.
+        intake.setPower(IntakeSystem.withTransferAssist(gamepad1.right_trigger - gamepad1.left_trigger,
+                launcher != null && launcher.transferRunning()));
         if (log != null && launcher != null && autoShot) {
             boolean completed = launcher.completedPulses() > previousPulses;
             if (completed)

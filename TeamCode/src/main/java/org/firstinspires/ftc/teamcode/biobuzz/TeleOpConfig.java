@@ -44,6 +44,11 @@ public final class TeleOpConfig {
 
         // ---- manual launcher (FieldC values, encoder ticks per second) ----
         public static double MANUAL_START_TPS = 1320, MANUAL_MIN_TPS = 0, MANUAL_MAX_TPS = 2500, MANUAL_STEP_TPS = 10;
+        /**
+         * Intake motor power applied whenever the transfer is feeding, so the intake pushes balls along with it.
+         * Negative = in (measured 2026-12-04). The driver's triggers win if they ask for more inward.
+         */
+        public static double TRANSFER_INTAKE_POWER = -.5;
 
         // ---- aim assist ----
         /**

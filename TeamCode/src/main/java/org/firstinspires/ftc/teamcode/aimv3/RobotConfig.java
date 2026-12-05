@@ -88,8 +88,7 @@ public final class RobotConfig {
     public static final boolean HOOD_FIXED_HARDWARE = true; // FieldC robot has no hood servo
     // TODO: Confirm flywheel motor direction reversal setting
     public static final boolean FLYWHEEL_REVERSED = false; // measured motor direction
-    // TODO: Confirm transfer/feeder motor direction sign (+1 or -1)
-    public static final double FEED_DIRECTION = -1; // rebuild to change hardware polarity
+    public static final double FEED_DIRECTION = 1; // measured on robot 2026-12-04 (-1 fed backwards); rebuild to change
 
     // ===== BUILD-ONLY camera mounting / intrinsics =====
     // TODO: Confirm webcam resolution settings

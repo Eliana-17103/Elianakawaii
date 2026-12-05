@@ -132,7 +132,7 @@ public final class TrackingConstants {
     public static int MAX_ATTEMPTS = 2;
 
     // ===================== Intake / possession (lenient: our sensors are noisy) =====================
-    public static double INTAKE_POWER = 1.0;
+    public static double INTAKE_POWER = -1.0; // negative = in (measured 2026-12-04)
     /** Read intake current for possession. false = timer only. */
     public static boolean USE_CURRENT = true;
     /** Current must exceed the running baseline by this many amps... */

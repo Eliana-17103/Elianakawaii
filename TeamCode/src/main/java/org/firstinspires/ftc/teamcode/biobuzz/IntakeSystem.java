@@ -29,7 +29,7 @@ public final class IntakeSystem {
     }
 
     /**
-     * Positive = pull balls in. Servos run (opposite sign, as in FieldC) only while the flower is up.
+     * NEGATIVE = pull balls in (measured 2026-12-04). Servos run (opposite sign, as in FieldC) only while the flower is up.
      */
     public void setPower(double p) {
         power = p;
@@ -65,6 +65,16 @@ public final class IntakeSystem {
 
     public String status() {
         return String.format("power %.2f, flower %s%s", power, flowerUp ? "UP" : "DOWN", note.isEmpty() ? "" : " (" + note + ")");
+    }
+
+    /**
+     * Driver intake command combined with the transfer assist: while the transfer feeds, run at least
+     * TRANSFER_INTAKE_POWER inward; the driver can still ask for more inward.
+     */
+    public static double withTransferAssist(double driverPower, boolean transferRunning) {
+        if (!transferRunning) return driverPower;
+        double assist = TRANSFER_INTAKE_POWER; // already signed: negative = in
+        return Math.signum(driverPower) == Math.signum(assist) && Math.abs(driverPower) > Math.abs(assist) ? driverPower : assist;
     }
 
     static double clamp01(double x) {

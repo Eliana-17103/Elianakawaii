@@ -99,6 +99,13 @@ public final class LauncherController {
         return feed.feeding();
     }
 
+    /**
+     * True while the transfer motor is actually powered (auto-shot pulses or manual feed).
+     */
+    public boolean transferRunning() {
+        return Math.abs(lastFeed) > 0; // NaN (never set) -> false
+    }
+
     public boolean volleyLatched() {
         return volleyLatched;
     }
