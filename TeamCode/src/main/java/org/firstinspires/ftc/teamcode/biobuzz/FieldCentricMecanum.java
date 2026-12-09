@@ -10,7 +10,7 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.*;
 import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
 
 /**
- * The FieldC drive: IMU field-centric mecanum, back treated as front, slow mode, strafe boost, deadzone.
+ * The FieldC drive: IMU field-centric mecanum, back treated as front, strafe boost, deadzone.
  * Same motor directions and math as BioBuzzStarterBotTeleopFieldC.
  * <p>
  * Construct AFTER Constants.create(hardwareMap) so these motor directions win over Pedro's (as in FieldC),
@@ -20,7 +20,6 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
 public final class FieldCentricMecanum {
     private final DcMotor lf, lb, rf, rb;
     private final IMU imu;
-    private boolean slow;
     private double lastHeading;
 
     public FieldCentricMecanum(HardwareMap hw) {
@@ -46,18 +45,6 @@ public final class FieldCentricMecanum {
         imu.resetYaw();
     }
 
-    public void toggleSlow() {
-        slow = !slow;
-    }
-
-    public boolean slow() {
-        return slow;
-    }
-
-    public double speed() {
-        return slow ? SLOW_SPEED : NORMAL_SPEED;
-    }
-
     /**
      * IMU yaw (radians) read during the last drive() call.
      */
@@ -67,11 +54,11 @@ public final class FieldCentricMecanum {
 
     /**
      * @param rotationOverride null = driver rotation from rightX (FieldC: -right_stick_x);
-     *                         otherwise this rotation input (aim assist), not scaled by slow mode
+     *                         otherwise this rotation input (aim assist)
      */
     public void drive(double leftX, double leftY, double rightX, Double rotationOverride) {
         lastHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-        double[] p = mix(leftX, leftY, rightX, rotationOverride, lastHeading + DRIVE_HEADING_OFFSET, speed());
+        double[] p = mix(leftX, leftY, rightX, rotationOverride, lastHeading + DRIVE_HEADING_OFFSET, NORMAL_SPEED);
         lf.setPower(p[0]);
         lb.setPower(p[1]);
         rf.setPower(p[2]);

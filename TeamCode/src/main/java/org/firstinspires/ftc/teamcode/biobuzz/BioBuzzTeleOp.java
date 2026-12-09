@@ -22,23 +22,19 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * BioBuzz TeleOp: the FieldC TeleOp merged with aimv3 auto-aim and auto-shot.
  * <p>
  * ===================== CONTROLS =====================
- * GAMEPAD 1 (driver: drive + shoot)
+ * GAMEPAD 1 (driver: drive + shoot + intake)
  * Left stick ........ drive (field-centric, back = front, as FieldC)
  * Right stick X ..... turn (ignored while aim is ON)
  * Left bumper ....... SHOOT (hold): auto-shot pulses when aim is ON and auto-shot is available,
- * otherwise continuous transfer while the launcher is spinning (FieldC)
- * Right bumper ...... manual launcher spin (hold) at the D-pad speed; overrides auto-shot while held
- * D-pad up / down ... manual launcher speed +/- 10 ticks/s
- * B ................. slow mode          A ........ defense arm
+ *                     otherwise continuous transfer while the launcher is spinning
+ * Left / right trig . intake out / in
  * Options ........... re-zero field-centric heading (robot's back faces away from you)
+ *
  * GAMEPAD 2 (operator)
- * Left / right trigger  intake in / out        A ...... flower intake up/down
  * X ................. AIM toggle: turn toward target (disables gamepad 1 rotation while ON)
- * Y ................. switch hive cell (flip + confirm)     B ...... confirm current cell
- * Left bumper ....... POLLEN / NECTAR      Right bumper ... PRECISION / RAPID
- * D-pad right ....... SOTM on/off          Back ........... camera on/off
+ * Y ................. switch hive cell
+ * A ................. defense arm
  * During INIT: B = switch alliance
- * Ball/fire/SOTM changes are queued while gamepad 1 LB is held or a pulse is running.
  * ====================================================
  */
 @TeleOp(name = "BioBuzz TeleOp (aimv3)", group = "TeleOp")
@@ -74,8 +70,8 @@ public final class BioBuzzTeleOp extends OpMode {
     private long lastLoop, lastTelemetry, lastVoltage;
     private double loopEma, loopPeak, cachedVoltage = Double.NaN;
     // ---- buttons ----
-    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge(), g2lb = new Edge(), g2rb = new Edge(), g2right = new Edge(), g2back = new Edge();
-    private final Edge g1b = new Edge(), g1a = new Edge(), g1options = new Edge(), g1up = new Edge(), g1down = new Edge();
+    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge();
+    private final Edge g1options = new Edge();
 
     @Override
     public void init() {
@@ -189,26 +185,13 @@ public final class BioBuzzTeleOp extends OpMode {
             tracker.manualToggle();
             pipeline.invalidate();
         }
-        if (g2b.pressed(gamepad2.b)) tracker.confirmManual();
-        if (g2a.pressed(gamepad2.a)) intake.toggleFlower();
-        // TODO: confirm SOTM and other values
-        if (g2right.pressed(gamepad2.dpad_right)) requestedSotm = !requestedSotm;
-        if (g2back.pressed(gamepad2.back) && camera != null) {
-            tracker.setEnabled(!tracker.enabled());
-            pendingCamera = Collections.emptyList();
-            cameraStatus = tracker.enabled() ? "ON" : "OFF";
-        }
+        if (g2a.pressed(gamepad2.a)) defense.toggle();
         ingestCamera(now);
 
         // ---------- gamepad 1: driver ----------
-        if (g1b.pressed(gamepad1.b)) drive.toggleSlow();
         if (g1options.pressed(gamepad1.options)) drive.resetHeading();
-        if (g1a.pressed(gamepad1.a)) defense.toggle();
-        // TODO: confirm if: bottom two lines should be redundant for manualTps
-        // if (g1up.pressed(gamepad1.dpad_up)) manualTps += MANUAL_STEP_TPS;
-        // if (g1down.pressed(gamepad1.dpad_down)) manualTps -= MANUAL_STEP_TPS;
         manualTps = Math.max(MANUAL_MIN_TPS, Math.min(MANUAL_MAX_TPS, manualTps));
-        boolean shootHeld = gamepad1.left_bumper, manualSpin = gamepad1.right_bumper;
+        boolean shootHeld = gamepad1.left_bumper;
 
         // Queued changes apply only between pulses with the shoot button released.
         if ((launcher == null || !launcher.feeding()) && !shootHeld) applyQueuedChanges(now);
@@ -246,7 +229,7 @@ public final class BioBuzzTeleOp extends OpMode {
         drive.drive(gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, rotation);
 
         // ---------- launcher ----------
-        boolean autoShot = aimOn && !manualSpin && autoShotStatus(aimOnly, profile).equals("ready") && poseConfirmed && FIELD_VERIFIED;
+        boolean autoShot = aimOn && autoShotStatus(aimOnly, profile).equals("ready") && poseConfirmed && FIELD_VERIFIED;
         int previousPulses = launcher == null ? 0 : launcher.completedPulses();
         boolean wasFeeding = launcher != null && launcher.feeding();
         if (launcher != null) {
@@ -254,7 +237,7 @@ public final class BioBuzzTeleOp extends OpMode {
             launcher.setLoopPeriod(loopEma * 1e-3);
             if (autoShot) launcher.update(r, shootHeld, now, volley, FeedProfile.of(ball, fire));
             else
-                launcher.updateManual(manualTps * 60 / TICKS_PER_FLYWHEEL_REV, manualSpin, shootHeld, now);
+                launcher.updateManual(manualTps * 60 / TICKS_PER_FLYWHEEL_REV, false, shootHeld, now);
         }
         // Intake after the launcher so it follows this loop's transfer state: ~50% in while the transfer feeds.
         intake.setPower(IntakeSystem.withTransferAssist(gamepad1.right_trigger - gamepad1.left_trigger,
@@ -338,7 +321,7 @@ public final class BioBuzzTeleOp extends OpMode {
         if (r.shot != null)
             telemetry.addData("Distance / RPM / solution", "%.1f in / %.0f / %s", r.shot.distance, r.shot.rpm, r.shot.reason);
         telemetry.addLine("===== LAUNCHER =====");
-        telemetry.addData("Mode", autoShot ? "AUTO-SHOT (" + ball + ", " + fire + (sotm ? ", SOTM" : "") + ")" : "MANUAL (G1 RB spin, LB shoot)");
+        telemetry.addData("Mode", autoShot ? "AUTO-SHOT (" + ball + ", " + fire + (sotm ? ", SOTM" : "") + ")" : "MANUAL (LB shoot)");
         if (!changeNote.isEmpty()) telemetry.addData("Change", changeNote);
         telemetry.addData("Auto-shot", autoShotStatus(aimOnly, profile) + (poseConfirmed && FIELD_VERIFIED ? "" : ", pose/field unverified"));
         telemetry.addData("Manual speed (ticks/s)", "%.0f", manualTps);
@@ -353,7 +336,6 @@ public final class BioBuzzTeleOp extends OpMode {
         telemetry.addData("Pedro x / y / heading", "%.1f / %.1f / %.1f deg", raw.p.x, raw.p.y, Math.toDegrees(raw.h));
         telemetry.addData("Pose", "%s", poseConfirmed ? "verified" : "UNVERIFIED");
         telemetry.addData("IMU heading", "%.1f deg", Math.toDegrees(drive.imuHeading()));
-        telemetry.addData("Slow mode", drive.slow() ? "ON" : "OFF");
         telemetry.addLine("===== MECHANISMS =====");
         telemetry.addData("Intake", intake.status());
         telemetry.addData("Defense", defense.status());
