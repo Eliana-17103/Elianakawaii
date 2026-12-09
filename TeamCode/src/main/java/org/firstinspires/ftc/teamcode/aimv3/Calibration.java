@@ -44,17 +44,23 @@ public final class Calibration {
     }
 
     public static Calibration get(Ball ball, Mode mode) {
-        // Example format (NOT data): return new Calibration(mode, measuredOpeningZ, measuredExitZ, distances, hoodDegrees, rpm, tofSeconds);
-        // Populate one branch per ball+mode. TOF: exit -> center of ball crossing the opening plane.
-        double[] distances = {};
-        double[] hoodAngles = {};
-        double[] timeOfFlight = {};
-        double[] flywheelVelocities = {};
-        return new Calibration (Mode.HOOD_ONLY, 58.3, 12 /*TODO: put in correct launcher value later*/,
-                distances,
-                hoodAngles,
-                flywheelVelocities,
-                timeOfFlight
-                );
+        // Safe default profile to allow init/telemetry without crashing. Replace with physical measured calibration data.
+        double[] distances = {36.0, 120.0};
+        double[] hoodAngles = {RobotConfig.FIXED_HOOD_DEG, RobotConfig.FIXED_HOOD_DEG};
+        double[] timeOfFlight = {0.4, 1.2};
+        double[] flywheelVelocities = {1500.0, 3500.0};
+        try {
+            return new Calibration(
+                    Mode.VELOCITY_ONLY,
+                    RobotConfig.OPENING_Z,
+                    RobotConfig.SHOOTER.z,
+                    distances,
+                    hoodAngles,
+                    flywheelVelocities,
+                    timeOfFlight
+            );
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
