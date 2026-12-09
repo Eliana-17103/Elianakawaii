@@ -30,15 +30,13 @@ public final class RobotConfig {
     public enum BulkCaching {UNCHANGED, AUTO}
 
     // ===== BUILD-ONLY hardware names, start pose and verification =====
-    // TODO: Confirm hardware map names in FTC Robot Controller configuration
     public static final String WEBCAM = "thriftycam", LIMELIGHT = "limelight", FLYWHEEL = "launcher", HOOD = "hood", FEEDER = "transfer"; // names from the FieldC TeleOp
     // TODO: Confirm Limelight pipeline index
     public static final int LL_PIPELINE = 3;
     // SHOOTER/FEEDER: the launcher + transfer hardware is proven by the FieldC TeleOp. Auto-shot still needs a calibration profile and FIELD_VERIFIED.
     // TODO: Confirm and set true once physical subsystem calibration and field testing are verified
     public static final boolean FIELD_VERIFIED = false, SHOOTER_VERIFIED = true, CAMERA_VERIFIED = false, FEEDER_VERIFIED = true;
-    // TODO: Confirm starting robot pose (x, y, heading) for Autonomous
-    public static final Vec START = new Vec(72, 72, 0); // x,y,heading; intentionally unconfirmed
+    public static final Vec START = new Vec(72, 9, 0); // x,y,heading; intentionally unconfirmed
     // TODO: Confirm and set true once autonomous starting pose is verified
     public static final boolean START_VERIFIED = false;
     // TODO: Confirm Auto-to-TeleOp pose handoff timeout duration in seconds
