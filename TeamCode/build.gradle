@@ -5,6 +5,8 @@ apply plugin: 'org.jetbrains.kotlin.android'
 apply from: '../build.common.gradle'
 apply from: '../build.dependencies.gradle'
 
+apply plugin: 'dev.frozenmilk.sinister.sloth.load'
+
 android {
     namespace = 'org.firstinspires.ftc.teamcode'
 
@@ -18,6 +20,8 @@ android {
 
 dependencies {
     implementation project(':FtcRobotController')
+    implementation 'dev.frozenmilk.sinister:Sloth:0.3.2'
     // Plain-JVM unit tests for hardware-free logic (e.g. balltrackingv1). Run: gradlew :TeamCode:testDebugUnitTest
     testImplementation 'junit:junit:4.13.2'
+
 }

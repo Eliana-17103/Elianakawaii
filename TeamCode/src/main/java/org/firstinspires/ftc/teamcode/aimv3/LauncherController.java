@@ -35,8 +35,8 @@ public final class LauncherController {
             throw new IllegalArgumentException("Set measured encoder ratio and tuned PIDF first");
         if (SHOOTER_VERIFIED && hood != null) {
             for (double val : HOOD_MAP_SERVO)
-                if (!Double.isFinite(val) || val < 0 || val > 1)
-                    throw new IllegalArgumentException("hood map servo bounds");
+                if (!Double.isFinite(val) || clampHoodServo(val) != val)
+                    throw new IllegalArgumentException("hood map servo position outside HOOD_SERVO_TOP..HOOD_SERVO_BOTTOM");
             hoodMap = new LaunchTable(HOOD_MAP_DEG, HOOD_MAP_SERVO).useLinear();
             if (!hoodMap.inRange(HOOD_MIN) || !hoodMap.inRange(HOOD_MAX))
                 throw new IllegalArgumentException("hood map must cover mechanical range");
@@ -309,7 +309,10 @@ public final class LauncherController {
                     hoodChanged = nowNs;
                     settleAnchor = hoodDeg;
                 }
-                if (hood != null) hood.setPosition(hoodMap.get(hoodDeg));
+                if (hood != null) {
+                    double servoPos = clampHoodServo(hoodMap.get(hoodDeg)); // hard travel limits
+                    if (Double.isFinite(servoPos)) hood.setPosition(servoPos);
+                }
             }
         }
         commandWheel(rpm, nowNs);

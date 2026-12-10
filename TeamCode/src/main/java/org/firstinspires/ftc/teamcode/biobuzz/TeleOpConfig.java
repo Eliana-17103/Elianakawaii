@@ -17,9 +17,10 @@ public final class TeleOpConfig {
             RIGHT_FRONT = "right_front_drive", RIGHT_BACK = "right_back_drive";
     public static final String INTAKE = "intake", LEFT_INTAKE_SERVO = "left_intake_servo", RIGHT_INTAKE_SERVO = "right_intake_servo";
     public static final String FLOWER = "flower_intake", DEFENSE = "defense", IMU_NAME = "imu";
-    // Control Hub mounting (FieldC): REV logo faces backward, USB port faces up.
-    public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO = RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
-    public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB = RevHubOrientationOnRobot.UsbFacingDirection.UP;
+    // Control Hub mounting (corrected 2026-12-10): REV logo faces FORWARD, USB port faces the robot's LEFT.
+    // (BACKWARD + RIGHT from 2026-12-09 was wrong.)
+    public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO = RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
+    public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB = RevHubOrientationOnRobot.UsbFacingDirection.LEFT;
 
     /**
      * The alliance's Auto start pose {x, y, headingRad}. Red = blue rotated 180 deg about the field center.
@@ -38,12 +39,20 @@ public final class TeleOpConfig {
         // ---- drive (FieldC values) ----
         public static double DEADZONE = .05, NORMAL_SPEED = 1.0, SLOW_SPEED = .35, STRAFE_BOOST = 1.1;
         /**
-         * FieldC drives with the robot's back as its front: field-centric heading = IMU yaw + this.
+         * Field-centric heading = IMU yaw + this. 0 = the way the robot faces at START (or Options) is "away from the driver".
+         * Math.PI = the robot's back is its driving front (FieldC). Measured 2026-12-10 with the Pinpoint heading source:
+         * 0 drove both stick axes backwards, Math.PI is correct. (0 had looked right earlier with the misconfigured hub IMU.)
+         * Math.PI flips forward/back and left/right together; rotation is unaffected.
          */
         public static double DRIVE_HEADING_OFFSET = Math.PI;
+        /**
+         * true = field-centric uses the Pinpoint (Pedro) heading, which aim already relies on; false = the Control Hub IMU
+         * (needs IMU_LOGO / IMU_USB to match the hub mounting exactly). Falls back to the hub IMU if Pinpoint heading is unavailable.
+         */
+        public static boolean DRIVE_HEADING_PINPOINT = true;
 
-        // ---- manual launcher (FieldC values, encoder ticks per second) ----
-        public static double MANUAL_START_TPS = 1320, MANUAL_MIN_TPS = 0, MANUAL_MAX_TPS = 2500, MANUAL_STEP_TPS = 10;
+        // ---- manual launcher, flywheel motor RPM (FieldC was 1320 / 0 / 2500 / 10 ticks/s at 28 ticks/rev) ----
+        public static double MANUAL_START_RPM = 2830, MANUAL_MIN_RPM = 0, MANUAL_MAX_RPM = 5360, MANUAL_STEP_RPM = 20;
         /**
          * Intake motor power applied whenever the transfer is feeding, so the intake pushes balls along with it.
          * Negative = in (measured 2026-12-04). The driver's triggers win if they ask for more inward.

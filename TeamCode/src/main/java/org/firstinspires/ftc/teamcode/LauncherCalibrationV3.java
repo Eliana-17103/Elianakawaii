@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.bylazar.telemetry.JoinedTelemetry;
+import com.bylazar.telemetry.PanelsTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.*;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
@@ -26,7 +28,7 @@ public final class LauncherCalibrationV3 extends OpMode {
 
     @Override
     public void init() {
-        telemetry = org.firstinspires.ftc.teamcode.biobuzz.PanelsTelemetryBridge.withPanels(telemetry);
+        telemetry = new JoinedTelemetry(PanelsTelemetry.INSTANCE.getFtcTelemetry(), telemetry); // Panels (graphable) + Driver Hub
         try {
             launcher = new LauncherController(hardwareMap);
         } catch (RuntimeException e) {
@@ -78,6 +80,9 @@ public final class LauncherCalibrationV3 extends OpMode {
         launcher.update(LauncherController.setpoint(rpm, hood), gamepad1.x, true, gamepad1.right_trigger > .5, now, volley, FeedProfile.of(ball, fire));
         FeedProfile prof = FeedProfile.of(ball, fire);
         telemetry.addData("RPM set/actual", "%.0f / %.0f", rpm, launcher.measuredRpm());
+        // Plain numbers (one per line) so Panels can graph them.
+        telemetry.addData("Target RPM", rpm);
+        telemetry.addData("Actual RPM", launcher.measuredRpm());
         telemetry.addData("hood degrees", hood);
         telemetry.addData("hardware enabled", SHOOTER_VERIFIED);
         telemetry.addData("ball / fire / volley", ball + " / " + fire + " / " + volley);

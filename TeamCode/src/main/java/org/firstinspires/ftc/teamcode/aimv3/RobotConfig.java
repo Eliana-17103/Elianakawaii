@@ -35,10 +35,10 @@ public final class RobotConfig {
     public static final int LL_PIPELINE = 3;
     // SHOOTER/FEEDER: the launcher + transfer hardware is proven by the FieldC TeleOp. Auto-shot still needs a calibration profile and FIELD_VERIFIED.
     // TODO: Confirm and set true once physical subsystem calibration and field testing are verified
-    public static final boolean FIELD_VERIFIED = false, SHOOTER_VERIFIED = true, CAMERA_VERIFIED = false, FEEDER_VERIFIED = true;
+    public static final boolean FIELD_VERIFIED = true, SHOOTER_VERIFIED = true, CAMERA_VERIFIED = false, FEEDER_VERIFIED = true;
     public static final Vec START = new Vec(72, 9, 0); // x,y,heading; intentionally unconfirmed
     // TODO: Confirm and set true once autonomous starting pose is verified
-    public static final boolean START_VERIFIED = false;
+    public static final boolean START_VERIFIED = true; // turned on 2026-12-09: BioBuzzTeleOp trusts START when there is no Auto handoff
     // TODO: Confirm Auto-to-TeleOp pose handoff timeout duration in seconds
     public static final double POSE_HANDOFF_S = 30; // Auto -> TeleOp pose expiry
     // TODO: Confirm field-centric heading offset angle and driver axis direction signs
@@ -84,8 +84,19 @@ public final class RobotConfig {
     public static final double FIXED_HOOD_DEG = 65; // measure fixed physical hood
     // TODO: Confirm if hood is fixed hardware or motorized servo
     public static final boolean HOOD_FIXED_HARDWARE = true; // FieldC robot has no hood servo
-    // TODO: Confirm flywheel motor direction reversal setting
-    public static final boolean FLYWHEEL_REVERSED = false; // measured motor direction
+    // Hood servo travel limits, measured with ServoZeroer 2026-12-09. Bottom is the HIGHER number. Every hood
+    // setPosition goes through clampHoodServo(), so nothing can drive the hood past these.
+    public static final double HOOD_SERVO_BOTTOM = .920, HOOD_SERVO_TOP = .430;
+
+    /** Clamps a hood servo position into [HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM]; NaN for non-finite input (caller must not move the servo). */
+    public static double clampHoodServo(double position) {
+        if (!Double.isFinite(position)) return Double.NaN;
+        double lo = Math.min(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM), hi = Math.max(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM);
+        return Math.max(lo, Math.min(hi, position));
+    }
+    // Measured 2026-12-09 with LauncherPFTunerStandalone: false spun the flywheel backwards, true launches.
+    // Every launcher user (LauncherController, LauncherPFTuner, SystemsTestTeleOp) reads this one flag.
+    public static final boolean FLYWHEEL_REVERSED = true;
     public static final double FEED_DIRECTION = 1; // measured on robot 2026-12-04 (-1 fed backwards); rebuild to change
 
     // ===== BUILD-ONLY camera mounting / intrinsics =====
@@ -138,8 +149,9 @@ public final class RobotConfig {
         public static double HEADING_STRENGTH = .5, MANUAL_OVERRIDE = .25;
 
         // ---- flywheel ----
-        // TODO: Tune and confirm flywheel velocity PIDF gains (KP, KI, KD, KF)
-        public static double KP = 40, KI = 0, KD = 0, KF = 13.3; // SDK velocity PIDF (TPS units); FieldC TeleOp values
+        // Tuned 2026-12-09 with LauncherPFTunerStandalone (was 40 / 13.3). SDK velocity PIDF (TPS units); KF is the raw
+        // measured F. If VOLTAGE_COMP_F is ever turned on, KF must be re-measured as "F at NOMINAL_VOLTAGE".
+        public static double KP = 200, KI = 0, KD = 0, KF = 15.02;
         public static boolean VOLTAGE_COMP_F = false;
         public static double NOMINAL_VOLTAGE = 12, F_UPDATE_FRACTION = .03;
         // TODO: Confirm idle flywheel prespin RPM
@@ -151,6 +163,13 @@ public final class RobotConfig {
         public static double RPM_DEADBAND = 15;
         // TODO: Confirm minimum flywheel RPM required for manual feeding
         public static double MANUAL_FEED_MIN_RPM = 214; // manual mode feeds above this (FieldC: 100 ticks/s = 214 RPM at 28 ticks/rev)
+        /**
+         * BioBuzzTeleOp manual launcher (used whenever auto-shot is off). true = the flywheel spins at MANUAL_SPIN_RPM
+         * for the whole TeleOp, and G1 LB runs the transfer once the wheel is above MANUAL_FEED_MIN_RPM.
+         * Live-editable in Panels: set false to let the wheel coast.
+         */
+        public static boolean MANUAL_SPIN = false;
+        public static double MANUAL_SPIN_RPM = 2000;
 
         // ---- hood ----
         // TODO: Confirm hood settling time, deadband, readiness tolerance, and step size

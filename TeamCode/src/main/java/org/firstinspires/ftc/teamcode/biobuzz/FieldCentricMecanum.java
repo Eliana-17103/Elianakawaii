@@ -10,7 +10,7 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.*;
 import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
 
 /**
- * The FieldC drive: IMU field-centric mecanum, back treated as front, strafe boost, deadzone.
+ * The FieldC drive: IMU field-centric mecanum (heading offset TeleOpConfig DRIVE_HEADING_OFFSET), strafe boost, deadzone.
  * Same motor directions and math as BioBuzzStarterBotTeleopFieldC.
  * <p>
  * Construct AFTER Constants.create(hardwareMap) so these motor directions win over Pedro's (as in FieldC),
@@ -20,7 +20,8 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
 public final class FieldCentricMecanum {
     private final DcMotor lf, lb, rf, rb;
     private final IMU imu;
-    private double lastHeading;
+    private double lastHeading, lastImuHeading, pinpointZero = Double.NaN;
+    private String headingSource = "hub IMU";
 
     public FieldCentricMecanum(HardwareMap hw) {
         lf = hw.get(DcMotor.class, LEFT_FRONT);
@@ -41,23 +42,57 @@ public final class FieldCentricMecanum {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
+    /** Hub-IMU-only reset (callers without a Pinpoint heading). */
     public void resetHeading() {
-        imu.resetYaw();
+        resetHeading(Double.NaN);
     }
 
     /**
-     * IMU yaw (radians) read during the last drive() call.
+     * Zero field-centric heading here. pinpointHeading = Pedro/Pinpoint heading now (radians), NaN if unavailable.
+     */
+    public void resetHeading(double pinpointHeading) {
+        imu.resetYaw();
+        pinpointZero = pinpointHeading;
+    }
+
+    /**
+     * Hub IMU yaw (radians) read during the last drive() call.
      */
     public double imuHeading() {
+        return lastImuHeading;
+    }
+
+    /**
+     * Heading actually used for field-centric in the last drive() call (radians, 0 = at reset).
+     */
+    public double fieldHeading() {
         return lastHeading;
+    }
+
+    /** Which heading source the last drive() call used. */
+    public String headingSource() {
+        return headingSource;
+    }
+
+    public void drive(double leftX, double leftY, double rightX, Double rotationOverride) {
+        drive(leftX, leftY, rightX, rotationOverride, Double.NaN);
     }
 
     /**
      * @param rotationOverride null = driver rotation from rightX (FieldC: -right_stick_x);
      *                         otherwise this rotation input (aim assist)
+     * @param pinpointHeading  Pedro/Pinpoint heading this loop (radians). Used when DRIVE_HEADING_PINPOINT and both it
+     *                         and the reset value are finite; otherwise the hub IMU is used.
      */
-    public void drive(double leftX, double leftY, double rightX, Double rotationOverride) {
-        lastHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+    public void drive(double leftX, double leftY, double rightX, Double rotationOverride, double pinpointHeading) {
+        lastImuHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        if (DRIVE_HEADING_PINPOINT && Double.isFinite(pinpointHeading) && Double.isFinite(pinpointZero)) {
+            lastHeading = pinpointHeading - pinpointZero;
+            headingSource = "Pinpoint";
+        } else {
+            lastHeading = lastImuHeading;
+            headingSource = "hub IMU";
+        }
         double[] p = mix(leftX, leftY, rightX, rotationOverride, lastHeading + DRIVE_HEADING_OFFSET, NORMAL_SPEED);
         lf.setPower(p[0]);
         lb.setPower(p[1]);
