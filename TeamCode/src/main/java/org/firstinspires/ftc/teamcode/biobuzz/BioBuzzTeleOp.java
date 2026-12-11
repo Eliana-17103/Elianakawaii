@@ -40,6 +40,8 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * Y ................. switch hive cell
  * A ................. defense arm
  * B ................. flower intake up/down (during INIT: switch alliance)
+ * Left bumper ....... vision on/off (on at START when RobotConfig.Tuning.CAMERA started; needs CAMERA_VERIFIED).
+ *                     Off = odometry-only targeting; the Kalman estimate is kept for when it comes back on.
  * D-pad up / down .. hood up / down by HOOD_MANUAL_STEP (servo position; up = toward HOOD_SERVO_TOP).
  *                     Manual mode only: while auto-shot runs, the calibration table owns the hood.
  * ====================================================
@@ -81,7 +83,7 @@ public final class BioBuzzTeleOp extends OpMode {
     private long lastLoop, lastTelemetry, lastVoltage;
     private double loopEma, loopPeak, cachedVoltage = Double.NaN;
     // ---- buttons ----
-    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge(), g2up = new Edge(), g2down = new Edge();
+    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge(), g2lb = new Edge();
     private final Edge g1options = new Edge();
 
     @Override
@@ -161,7 +163,8 @@ public final class BioBuzzTeleOp extends OpMode {
                 camera = new LimelightHiveVision(hardwareMap.get(Limelight3A.class, LIMELIGHT));
             if (camera != null) {
                 camera.start();
-                cameraStatus = "configured, disabled";
+                tracker.setEnabled(true); // vision on by default; G2 LB toggles
+                cameraStatus = CAMERA.name();
             }
         } catch (RuntimeException e) {
             cameraStatus = "camera failed: " + e.getMessage();
@@ -214,13 +217,12 @@ public final class BioBuzzTeleOp extends OpMode {
         }
         if (g2a.pressed(gamepad2.a)) defense.toggle();
         if (g2b.pressed(gamepad2.b)) intake.toggleFlower();
-        boolean hoodUp = g2up.pressed(gamepad2.dpad_up), hoodDown = g2down.pressed(gamepad2.dpad_down);
-        if (hoodUp != hoodDown) {
-            double current = currentHood();
-            double from = Double.isFinite(current) ? current : clampHoodServo(HOOD_MANUAL_START);
-            double toward = hoodUp ? HOOD_SERVO_TOP : HOOD_SERVO_BOTTOM; // sign-safe: top is the lower number
-            setHood(from + Math.signum(toward - from) * Math.abs(HOOD_MANUAL_STEP));
+        if (g2lb.pressed(gamepad2.left_bumper) && camera != null) {
+            tracker.setEnabled(!tracker.enabled());
+            pendingCamera = Collections.emptyList();
+            pipeline.invalidate();
         }
+        handleHoodInput(now);
         ingestCamera(now);
 
         // ---------- gamepad 1: driver ----------
@@ -303,6 +305,32 @@ public final class BioBuzzTeleOp extends OpMode {
         return FieldCentricMecanum.frontAngle(raw.h, TeleOpConfig.awayHeading(alliance() != Alliance.BLUE), driveTrim);
     }
 
+    private long hoodDpadHeldSince, hoodLastRepeat;
+
+    private void handleHoodInput(long now) {
+        int dir = gamepad2.dpad_up ? -1 : gamepad2.dpad_down ? 1 : 0;
+        if (dir == 0) {
+            hoodDpadHeldSince = 0;
+            return;
+        }
+
+        boolean step = false;
+        if (hoodDpadHeldSince == 0) {
+            hoodDpadHeldSince = now;
+            hoodLastRepeat = now;
+            step = true;
+        } else if ((now - hoodDpadHeldSince) * 1e-9 > .4 && (now - hoodLastRepeat) * 1e-9 > .06) {
+            hoodLastRepeat = now;
+            step = true;
+        }
+
+        if (step) {
+            double current = currentHood();
+            double from = Double.isFinite(current) ? current : clampHoodServo(HOOD_MANUAL_START);
+            setHood(from + dir * HOOD_MANUAL_STEP);
+        }
+    }
+
     /**
      * Manual hood move. Through the launcher when it owns the hood (keeps auto-shot's hood state honest), else direct.
      */
@@ -370,6 +398,16 @@ public final class BioBuzzTeleOp extends OpMode {
         pipeline.invalidate();
     }
 
+    /** Camera + tracker state for telemetry. cameraStatus holds OFF / the camera type / the failure message. */
+    private String visionStatus() {
+        if (camera == null) return cameraStatus;
+        if (!tracker.enabled()) return cameraStatus + " streaming, vision OFF (odometry only)";
+        if (!CAMERA_VERIFIED) return cameraStatus + " ON but CAMERA_VERIFIED = false: detections ignored";
+        TargetKalman f = tracker.filter;
+        return String.format(java.util.Locale.US, "%s ON, %s, filter sigma %.1f in (accepted %d / rejected %d)",
+                cameraStatus, tracker.status, f.sigma(), f.acceptedObservationsCount, f.rejectedObservationsCount);
+    }
+
     private void closeCamera() {
         pendingCamera = Collections.emptyList();
         if (tracker != null) tracker.setEnabled(false);
@@ -418,7 +456,8 @@ public final class BioBuzzTeleOp extends OpMode {
         telemetry.addData("Hood servo (G2 D-pad)", launcher == null && hood == null ? "servo '" + HOOD + "' not found"
                 : Double.isFinite(hoodNow) ? String.format(java.util.Locale.US, "%.3f (top %.3f / bottom %.3f)%s", hoodNow, HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM,
                 autoShot ? ", auto-shot" : "") : "not moved yet");
-        telemetry.addData("Vision", cameraStatus);
+        telemetry.addData("Vision (G2 LB)", visionStatus());
+        if (camera != null && tracker.enabled()) telemetry.addData("Vision z check", tracker.zCheck());
         telemetry.addData("Loop / avg / peak / solve ms", "%.1f / %.1f / %.1f / %.2f", loopMs, loopEma, loopPeak, r.solveMs);
         telemetry.update();
     }

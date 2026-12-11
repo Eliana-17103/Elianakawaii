@@ -24,7 +24,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
  *   B (hold) . full power, no PIDF: measures max speed and suggests F = 32767 / max ticks/s
  *   RT ....... run the transfer + intake assist (feed balls to see dip and recovery)
  *   D-pad up / down .. hood up / down by HOOD_STEP (hold LB for HOOD_FINE_STEP); hold to repeat.
- *                      First press starts the hood at its bottom (.920). Always kept within .430 .. .920.
+ *                      First press starts the hood at its bottom (.480). Always kept within .030 .. .480.
  *
  * Tuning: 1) hold B a few seconds, copy the suggested F. 2) with P = 0, F alone should land near the target.
  * 3) raise P until the step / ball-dip recovery is fast without overshoot or oscillation.
@@ -35,7 +35,7 @@ public final class LauncherPFTunerStandalone extends OpMode {
     // ---- hardware names (Robot Controller configuration) ----
     private static final String FLYWHEEL_NAME="launcher", TRANSFER_NAME="transfer", HOOD_NAME="hood", INTAKE_NAME="intake";
     /** Hood servo travel limits (same as RobotConfig HOOD_SERVO_TOP / _BOTTOM); HOOD_POS is always clamped into them. */
-    private static final double HOOD_TOP_POS=.430, HOOD_BOTTOM_POS=.920;
+    private static final double HOOD_TOP_POS=.030, HOOD_BOTTOM_POS=.480;
 
     // ---- live in Panels ----
     public static double P=200, F=15.02;                     // keep in sync with RobotConfig KP / KF
@@ -47,7 +47,7 @@ public final class LauncherPFTunerStandalone extends OpMode {
     public static boolean FLYWHEEL_REVERSED=true;            // measured 2026-12-09: false spun the flywheel backwards. Keep in sync with RobotConfig.FLYWHEEL_REVERSED
     public static double TRANSFER_POWER=1;                   // +1 measured to feed forward; -1 feeds backwards
     public static double INTAKE_ASSIST_POWER=-.5;            // intake motor while the transfer runs (negative = in, as in the TeleOp)
-    /** Hood servo position while tuning, clamped to .430 (top) .. .920 (bottom); NaN = don't touch the hood. */
+    /** Hood servo position while tuning, clamped to .030 (top) .. .480 (bottom); NaN = don't touch the hood. */
     public static double HOOD_POS=Double.NaN;
     public static double HOOD_STEP=.01, HOOD_FINE_STEP=.001;
     /** Hold-to-repeat for the D-pad: delay before repeating, then seconds between steps. */
@@ -155,7 +155,7 @@ public final class LauncherPFTunerStandalone extends OpMode {
     private static double toRpm(double tps){return tps*60/TICKS_PER_REV;}
     private static double toTps(double rpm){return rpm*TICKS_PER_REV/60;}
 
-    /** D-pad up = hood up = LOWER servo number (top .430); down = toward bottom (.920). Hold to repeat. */
+    /** D-pad up = hood up = LOWER servo number (top .030); down = toward bottom (.480). Hold to repeat. */
     private void adjustHood(long now){
         int dir=gamepad1.dpad_up?-1:gamepad1.dpad_down?1:0;
         if(dir==0){dpadHeldSince=0;return;}

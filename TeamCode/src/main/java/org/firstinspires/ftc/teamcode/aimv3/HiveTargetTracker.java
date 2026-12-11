@@ -16,6 +16,11 @@ public final class HiveTargetTracker {
     private boolean enabled, confirmed, transition;
     private long seedTime;
     private Vec pendingObservedPoint, seedObservedPoint, correction = new Vec(0, 0, 0);
+    // Z check: the filter is x/y only, so the camera's height is monitored here instead of estimated.
+    // zResidual = smoothed (camera world z - nominal opening z) over UP readings near a cell in x/y, BEFORE the z gate,
+    // so a wrong CAMERA_PITCH / CAMERA_OFFSET.z still shows up when every reading is being rejected.
+    private double zResidual = Double.NaN;
+    private int zChecked, zRejected;
     public String status = "manual cell unconfirmed";
 
     public HiveTargetTracker() {
@@ -115,8 +120,18 @@ public final class HiveTargetTracker {
                     currentDown = true;
                 continue;
             }
-            if (worldPoint.z < VISION_Z_MIN || worldPoint.z > VISION_Z_MAX ||
-                    worldPoint.sub(HiveGeometry.nominal(observation.sign).center).norm() > VISION_MAX_OFFSET)
+            Vec nominalCenter = HiveGeometry.nominal(observation.sign).center;
+            if (worldPoint.sub(nominalCenter).xy() <= VISION_MAX_OFFSET) {
+                double dz = worldPoint.z - nominalCenter.z;
+                zResidual = Double.isNaN(zResidual) ? dz : zResidual + Z_RESIDUAL_ALPHA * (dz - zResidual);
+                zChecked++;
+            }
+            // Height gate: decides UP-cell evidence (which hive cell to track), so it stays 3D even though the filter is 2D.
+            if (worldPoint.z < VISION_Z_MIN || worldPoint.z > VISION_Z_MAX) {
+                zRejected++;
+                continue;
+            }
+            if (worldPoint.sub(nominalCenter).norm() > VISION_MAX_OFFSET)
                 continue;
             if (seenSign != 0 && seenSign != observation.sign) {
                 ambiguous = true;
@@ -164,7 +179,7 @@ public final class HiveTargetTracker {
         }
         // A manually confirmed cell can shoot from odometry immediately. Require two
         // agreeing frames to seed a previously empty vision filter, without revoking that confirmation.
-        if (filter.estimate() == null && !confirmedByPair) {
+        if (!filter.hasEstimate() && !confirmedByPair) {
             if (seedObservedPoint == null || newestTimestamp - seedTime > CELL_CONFIRM_WINDOW * 1e9 || seedObservedPoint.sub(observedPoint).norm() >= CELL_CONSISTENCY)
                 seedCount = 1;
             else seedCount++;
@@ -189,8 +204,8 @@ public final class HiveTargetTracker {
      */
     public HiveGeometry.Cell target(long nowNs) {
         HiveGeometry.Cell nominalCell = HiveGeometry.nominal(sign);
-        boolean fresh = visionFresh(nowNs) && filter.estimate() != null;
-        Vec desiredCorrection = fresh ? filter.estimate().sub(nominalCell.center) : new Vec(0, 0, 0);
+        boolean fresh = visionFresh(nowNs) && filter.hasEstimate();
+        Vec desiredCorrection = fresh ? filter.correctionFrom(nominalCell.center) : new Vec(0, 0, 0); // x/y only, z = 0
         if (!fresh && !transition && enabled && lastGood != 0 && nowNs - lastGood > VISION_HOLD * 1e9)
             status = "vision stale; odometry";
         double deltaTimeSec = targetTime == 0 ? 0 : Math.max(0, Math.min(.1, (nowNs - targetTime) * 1e-9));
@@ -204,7 +219,22 @@ public final class HiveTargetTracker {
 
     public boolean settling(long nowNs) {
         // No firing during a large correction transition. Vision loss alone does not revoke confirmation.
-        Vec desiredCorrection = visionFresh(nowNs) && filter.estimate() != null ? filter.estimate().sub(HiveGeometry.nominal(sign).center) : new Vec(0, 0, 0);
+        Vec desiredCorrection = visionFresh(nowNs) && filter.hasEstimate() ? filter.correctionFrom(HiveGeometry.nominal(sign).center) : new Vec(0, 0, 0);
         return desiredCorrection.sub(correction).norm() > LATERAL_TOL;
+    }
+
+    private static final double Z_RESIDUAL_ALPHA = .1; // EMA weight per reading (~10-reading memory)
+
+    /** Smoothed camera z minus nominal opening z (inches), NaN before any reading. Near 0 = camera height/pitch are right. */
+    public double zResidual() {
+        return zResidual;
+    }
+
+    /** Telemetry: the z check, with a warning when the camera height disagrees with OPENING_Z by more than VISION_Z_WARN. */
+    public String zCheck() {
+        if (Double.isNaN(zResidual)) return "no readings yet";
+        String s = String.format(java.util.Locale.US, "camera z - opening z = %+.1f in (%d readings, %d outside %.0f-%.0f in)",
+                zResidual, zChecked, zRejected, VISION_Z_MIN, VISION_Z_MAX);
+        return Math.abs(zResidual) > VISION_Z_WARN ? s + "  CHECK CAMERA_PITCH / CAMERA_OFFSET.z" : s;
     }
 }

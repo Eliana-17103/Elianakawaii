@@ -17,10 +17,14 @@ public final class TeleOpConfig {
             RIGHT_FRONT = "right_front_drive", RIGHT_BACK = "right_back_drive";
     public static final String INTAKE = "intake", LEFT_INTAKE_SERVO = "left_intake_servo", RIGHT_INTAKE_SERVO = "right_intake_servo";
     public static final String FLOWER = "flower_intake", DEFENSE = "defense", IMU_NAME = "imu";
-    // Control Hub mounting (corrected 2026-12-10): REV logo faces FORWARD, USB port faces the robot's LEFT.
-    // (BACKWARD + RIGHT from 2026-12-09 was wrong.)
-    public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO = RevHubOrientationOnRobot.LogoFacingDirection.FORWARD;
-    public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB = RevHubOrientationOnRobot.UsbFacingDirection.LEFT;
+    // Control Hub REMOUNTED 2026-12-11. In the robot frame used everywhere else (FRONT = launcher exit = intake side,
+    // same as Pedro's front, see Constants): REV logo faces BACKWARD (away from the intake), USB port faces UP.
+    // Earlier mountings: logo RIGHT, USB FORWARD (earlier 2026-12-11); logo FORWARD, USB LEFT (2026-12-10).
+    // If the hub is moved again, update both values.
+    // Only FieldCentricMecanum reads this (hub-IMU fallback when DRIVE_HEADING_PINPOINT is false or Pinpoint heading is NaN);
+    // Pedro and aim use the Pinpoint's own IMU.
+    public static final RevHubOrientationOnRobot.LogoFacingDirection IMU_LOGO = RevHubOrientationOnRobot.LogoFacingDirection.BACKWARD;
+    public static final RevHubOrientationOnRobot.UsbFacingDirection IMU_USB = RevHubOrientationOnRobot.UsbFacingDirection.UP;
 
     /**
      * The alliance's Auto start pose {x, y, headingRad}. Red = blue rotated 180 deg about the field center.
@@ -118,10 +122,10 @@ public final class TeleOpConfig {
         public static boolean FLOWER_START_UP = true;
 
         // ---- manual hood (BioBuzzTeleOp G2 D-pad), raw servo position 0..1, always kept inside RobotConfig HOOD_SERVO_TOP..BOTTOM ----
-        /** Servo position change per D-pad press. */
+        /** Servo position change per D-pad press / hold. */
         public static double HOOD_MANUAL_STEP = .01;
-        /** Where the first D-pad press steps from (the hood is not commanded until then). Default = bottom. */
-        public static double HOOD_MANUAL_START = .920;
+        /** Initial manual hood servo position at START (.255 = midpoint between .030 top and .480 bottom). */
+        public static double HOOD_MANUAL_START = .255;
 
         // ---- defense arm (FieldC: -30 / 90 degrees on a 300-degree servo; -30 clips to position 0) ----
         public static double DEFENSE_UP_DEG = -30, DEFENSE_DOWN_DEG = 90, DEFENSE_RANGE_DEG = 300;

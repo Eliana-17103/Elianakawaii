@@ -14,11 +14,6 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import android.util.Log;
 
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
-
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -43,8 +38,9 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * the launcher exit to HIVE_X / HIVE_Y, from odometry. No tape measure needed.
  * <p>
  * At each spot: tune RPM + hood until shots score, then G1 A records (ball, distance, RPM, hood servo position, TOF).
- * Records go to telemetry (paste-ready arrays per ball, sorted by distance), logcat (tag LauncherCal) and
- * /sdcard/FIRST/LauncherCal.csv.
+ * Records go to telemetry (paste-ready arrays per ball, sorted by distance) and logcat (tag LauncherCal). No file.
+ * Records are kept in memory ACROSS RUNS of this OpMode (STOP / re-INIT keeps them); they are lost only when the
+ * Robot Controller app restarts or code is re-deployed (Sloth reload). Set CLEAR_RECORDS in Panels to start over.
  * <p>
  * ===================== CONTROLS =====================
  * GAMEPAD 1
@@ -80,6 +76,10 @@ public final class LauncherCalibrationV3 extends OpMode {
     public static double HOOD_FINE_STEP = .002;
     /** Set a hood servo position from Panels (clamped to HOOD_SERVO_TOP..BOTTOM). NaN = unused. */
     public static double HOOD_SET = Double.NaN;
+    /** Flywheel RPM at START (calibration only; TeleOp keeps RobotConfig.Tuning.MANUAL_SPIN_RPM). */
+    public static double START_RPM = 2000;
+    /** Set true in Panels to delete every saved record (resets itself to false). */
+    public static boolean CLEAR_RECORDS = false;
 
     /** One recorded calibration point. Hood is a raw servo position; TOF is NaN if not timed. */
     private static final class Point {
@@ -106,7 +106,8 @@ public final class LauncherCalibrationV3 extends OpMode {
     private double hoodPos = Double.NaN;   // NaN = not commanded yet
     private double rpm, lastPanelsRpm = Double.NaN, lastPanelsHood = Double.NaN;
     private Calibration.Ball ball = DEFAULT_BALL == null ? Calibration.Ball.POLLEN : DEFAULT_BALL; // label only: one table for now
-    private final List<Point> points = new ArrayList<>();
+    /** Static: survives STOP and re-INIT of this OpMode (until an app restart or code re-deploy). */
+    private static final List<Point> points = new ArrayList<>();
     private long shotStart;                // first loop the transfer ran after an LB press (0 = none)
     private double tof = Double.NaN;       // last timed TOF, cleared after recording or a new shot
     private boolean wasShooting;
@@ -116,7 +117,7 @@ public final class LauncherCalibrationV3 extends OpMode {
     private double loopEma, voltage = Double.NaN;
     private final Edge g1up = new Edge(), g1down = new Edge(), g1right = new Edge(), g1left = new Edge(), g1options = new Edge();
     private final Edge g1a = new Edge(), g1b = new Edge(), g1x = new Edge(), g1y = new Edge();
-    private final Edge g2a = new Edge(), g2up = new Edge(), g2down = new Edge(), g2right = new Edge(), g2left = new Edge();
+    private final Edge g2a = new Edge();
 
     @Override
     public void init() {
@@ -157,16 +158,21 @@ public final class LauncherCalibrationV3 extends OpMode {
         resetPose();
         follower.update();
         floatDrive(); // after Pedro's first idle update, so the robot can be pushed by hand
-        rpm = clampRpm(MANUAL_SPIN_RPM);
+        rpm = clampRpm(START_RPM);
         lastPanelsRpm = MANUAL_SPIN_RPM;
         lastPanelsHood = HOOD_SET;
         setHood(Double.isFinite(HOOD_SET) ? HOOD_SET : TeleOpConfig.Tuning.HOOD_MANUAL_START); // known hood from the start
     }
 
+    public static double REPEAT_DELAY_S = .4, REPEAT_EVERY_S = .06;
+    private long hoodDpadHeldSince, hoodLastRepeat;
+
     /** Moves the hood servo (clamped to the measured travel limits). */
     private void setHood(double position) {
         double p = clampHoodServo(position);
         if (!Double.isFinite(p)) return;
+        HOOD_SET = p;
+        lastPanelsHood = p;
         if (launcher != null && !HOOD_FIXED_HARDWARE) {
             if (launcher.setHoodManual(p)) hoodPos = p;
         } else if (hood != null) {
@@ -175,11 +181,37 @@ public final class LauncherCalibrationV3 extends OpMode {
         }
     }
 
-    /** Steps the hood toward the top (up) or bottom by |step|, sign-safe (top is the lower number). */
-    private void stepHood(boolean up, double step) {
-        double from = Double.isFinite(hoodPos) ? hoodPos : clampHoodServo(TeleOpConfig.Tuning.HOOD_MANUAL_START);
-        double toward = up ? HOOD_SERVO_TOP : HOOD_SERVO_BOTTOM;
-        setHood(from + Math.signum(toward - from) * Math.abs(step));
+    private void handleHoodInput(long now) {
+        if (HOOD_SET != lastPanelsHood && !(Double.isNaN(HOOD_SET) && Double.isNaN(lastPanelsHood))) {
+            if (Double.isFinite(HOOD_SET)) setHood(HOOD_SET);
+            else lastPanelsHood = HOOD_SET;
+        }
+
+        // D-pad up = move toward HOOD_SERVO_TOP (.030, smaller number -> dir = -1)
+        // D-pad down = move toward HOOD_SERVO_BOTTOM (.480, larger number -> dir = +1)
+        int dir = gamepad2.dpad_up ? -1 : gamepad2.dpad_down ? 1 : 0;
+        boolean fine = gamepad2.left_bumper || gamepad2.dpad_right || gamepad2.dpad_left;
+
+        if (dir == 0) {
+            hoodDpadHeldSince = 0;
+            return;
+        }
+
+        boolean step = false;
+        if (hoodDpadHeldSince == 0) {
+            hoodDpadHeldSince = now;
+            hoodLastRepeat = now;
+            step = true;
+        } else if ((now - hoodDpadHeldSince) * 1e-9 > REPEAT_DELAY_S && (now - hoodLastRepeat) * 1e-9 > REPEAT_EVERY_S) {
+            hoodLastRepeat = now;
+            step = true;
+        }
+
+        if (step) {
+            double current = Double.isFinite(hoodPos) ? hoodPos : clampHoodServo(TeleOpConfig.Tuning.HOOD_MANUAL_START);
+            double stepSize = fine ? HOOD_FINE_STEP : TeleOpConfig.Tuning.HOOD_MANUAL_STEP;
+            setHood(current + dir * stepSize);
+        }
     }
 
     /** No driving here: let the wheels roll freely. */
@@ -210,14 +242,7 @@ public final class LauncherCalibrationV3 extends OpMode {
 
         // ---------- gamepad 2: operator (TeleOp layout) ----------
         if (g2a.pressed(gamepad2.a)) defense.toggle();
-        if (HOOD_SET != lastPanelsHood && !(Double.isNaN(HOOD_SET) && Double.isNaN(lastPanelsHood))) {
-            lastPanelsHood = HOOD_SET;
-            if (Double.isFinite(HOOD_SET)) setHood(HOOD_SET);
-        }
-        boolean hoodUp = g2up.pressed(gamepad2.dpad_up), hoodDown = g2down.pressed(gamepad2.dpad_down);
-        boolean fineUp = g2right.pressed(gamepad2.dpad_right), fineDown = g2left.pressed(gamepad2.dpad_left);
-        if (hoodUp != hoodDown) stepHood(hoodUp, TeleOpConfig.Tuning.HOOD_MANUAL_STEP);
-        if (fineUp != fineDown) stepHood(fineUp, HOOD_FINE_STEP);
+        handleHoodInput(now);
 
         // ---------- RPM: Panels MANUAL_SPIN_RPM edits win, G1 D-pad steps ----------
         if (MANUAL_SPIN_RPM != lastPanelsRpm) {
@@ -263,11 +288,16 @@ public final class LauncherCalibrationV3 extends OpMode {
         if (g1a.pressed(gamepad1.a)) record();
         if (g1b.pressed(gamepad1.b) && !points.isEmpty()) {
             Point p = points.remove(points.size() - 1);
-            recordNote = String.format(Locale.US, "deleted %s %.1f in (not removed from the CSV)", p.ball, p.distance);
+            recordNote = String.format(Locale.US, "deleted %s %.1f in", p.ball, p.distance);
+        }
+        if (CLEAR_RECORDS) {
+            CLEAR_RECORDS = false;
+            points.clear();
+            recordNote = "all records cleared";
         }
 
         // ---------- telemetry ----------
-        telemetry.addData("Distance to hive (in)", distanceToHive()); // plain number so Panels can graph it
+        telemetry.addData("DISTANCE TO HIVE (in)", distanceToHive()); // plain number so Panels can graph it
         addPoseTelemetry();
         telemetry.addLine("===== LAUNCHER =====");
         if (launcher == null) telemetry.addData("Launcher", "UNAVAILABLE: " + launcherError);
@@ -303,19 +333,7 @@ public final class LauncherCalibrationV3 extends OpMode {
         String line = String.format(Locale.US, "%s,%.2f,%.0f,%.0f,%.4f,%.3f,%.2f,%.2f,%.1f",
                 p.ball, p.distance, p.rpmSet, p.rpmActual, p.hood, p.tof, pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         Log.i("LauncherCal", line);
-        recordNote = appendCsv(line);
-    }
-
-    private static String appendCsv(String line) {
-        java.io.File file = new java.io.File(AppUtil.ROOT_FOLDER, "LauncherCal.csv");
-        boolean header = !file.exists();
-        try (PrintWriter out = new PrintWriter(new FileWriter(file, true))) {
-            if (header) out.println("ball,distance_in,rpm_set,rpm_actual,hood_servo,tof_s,x,y,heading_deg");
-            out.println(line);
-            return "";
-        } catch (IOException e) {
-            return "CSV failed: " + e.getMessage();
-        }
+        recordNote = String.format(Locale.US, "saved #%d: %.1f in, %.0f RPM, hood %.3f", points.size(), p.distance, p.rpmSet, p.hood);
     }
 
     /** Paste-ready arrays for one ball, sorted by distance. */
@@ -355,7 +373,7 @@ public final class LauncherCalibrationV3 extends OpMode {
         Vec exit = launcherExit();
         double dx = HIVE_X - exit.x, dy = HIVE_Y - exit.y;
         double aimError = Vec.wrap(Math.atan2(dy, dx) - (pose.heading() + SHOOTER_YAW));
-        telemetry.addData("Distance to hive", "%.2f in (dx %.2f, dy %.2f)", Math.hypot(dx, dy), dx, dy);
+        telemetry.addData("Hive offset", "dx %.2f, dy %.2f in (distance %.2f in)", dx, dy, Math.hypot(dx, dy));
         telemetry.addData("Pose x / y / heading", "%.2f / %.2f / %.1f deg", pose.x(), pose.y(), Math.toDegrees(pose.heading()));
         telemetry.addData("Aim error (launcher vs hive)", "%.1f deg (+ = hive is to the left)", Math.toDegrees(aimError));
     }

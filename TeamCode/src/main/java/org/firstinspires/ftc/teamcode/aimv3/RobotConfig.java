@@ -67,8 +67,8 @@ public final class RobotConfig {
     public static final double POLLEN_RADIUS = 1.4, NECTAR_RADIUS = 1.8;
 
     // ===== BUILD-ONLY shooter mechanics =====
-    // TODO: Measure and confirm launcher physical exit position relative to robot center (forward, left, exit height in inches)
-    public static final Vec SHOOTER = new Vec(0, 0, 14); // forward,left,exit height; measure
+    // Launcher exit relative to robot center (forward, left, exit height in inches). Rough measurement 2026-12-11.
+    public static final Vec SHOOTER = new Vec(.6, 0, 11); // forward (+ = toward the launcher/intake side), left (+ = robot's left), exit height
     // Keep 0: the launcher should BE Pedro's front. If it is not, fix the Pedro Constants (see README, "Robot frame")
     // and use BioBuzzFrameCheck to confirm. A nonzero yaw makes every start pose and path heading differ from the launcher heading.
     // TODO: Confirm launcher mounting yaw angle relative to robot forward direction
@@ -76,9 +76,10 @@ public final class RobotConfig {
     // TODO: Measure and confirm flywheel motor encoder ticks per rev, max RPM under load, and min operable RPM
     public static final double TICKS_PER_FLYWHEEL_REV = 28, MAX_RPM = 6000, MIN_RPM = 100; // MAX_RPM: use loaded, low-battery reachable speed
     // ---- hood: RAW SERVO POSITION everywhere in aimv3 (calibration table, limits, tolerances, telemetry) ----
-    // Hood servo travel limits, measured with ServoZeroer 2026-12-09. Bottom is the HIGHER number. Every hood
-    // setPosition goes through clampHoodServo(), so nothing can drive the hood past these.
-    public static final double HOOD_SERVO_BOTTOM = .920, HOOD_SERVO_TOP = .430;
+    // Hood servo travel limits, re-measured 2026-12-11 (was .430 top / .920 bottom). Bottom is still the HIGHER number,
+    // so "up" = smaller number everywhere. Every hood setPosition goes through clampHoodServo(), so nothing can drive
+    // the hood past these.
+    public static final double HOOD_SERVO_BOTTOM = .480, HOOD_SERVO_TOP = .030;
     /** Hood limits in servo position = the measured travel (declared after HOOD_SERVO_* on purpose). */
     public static final double HOOD_MIN = Math.min(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM), HOOD_MAX = Math.max(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM);
     /** false (2026-12-10): LauncherController drives the "hood" servo from the calibration table. */
@@ -172,7 +173,7 @@ public final class RobotConfig {
 
         // ---- hood ----
         // TODO: Confirm hood settling time, deadband, readiness tolerance, and step size
-        // Servo-position units (full travel .430..920 = .49). Was .3 / .7 / 2 degrees; ~.01 servo per degree assumed.
+        // Servo-position units (full travel .030...480 = .45). Was .3 / .7 / 2 degrees; ~.01 servo per degree assumed.
         public static double HOOD_SETTLE_S = .25, HOOD_DEADBAND = .003, HOOD_READY_TOL = .007, HOOD_SETTLE_STEP = .02;
 
         // ---- feed timing: PRECISION (pollen = unprefixed, nectar = NECTAR_) ----
@@ -226,8 +227,11 @@ public final class RobotConfig {
         // ---- vision tuning (checked only while a camera is enabled) ----
         // TODO: Tune and confirm vision processing parameters (Kalman filter gates, age limits, z-height bounds, camera roll angles)
         public static double MAX_VISION_AGE = .25, VISION_HOLD = .45;
-        public static double KALMAN_Q = .5, KALMAN_GATE = 16.27, VISION_MAX_SIGMA = 30;
-        public static double CELL_CONSISTENCY = 8, VISION_Z_MIN = 45, VISION_Z_MAX = 75, VISION_MAX_OMEGA = 3;
+        // TargetKalman is 2D (x/y): KALMAN_Q in in^2/s per axis; KALMAN_GATE = chi-square(2 dof) 99.9% point (was 16.27 for 3D).
+        public static double KALMAN_Q = .5, KALMAN_GATE = 13.82, VISION_MAX_SIGMA = 30;
+        // VISION_Z_MIN/MAX: height window for UP-cell evidence (which cell to track). VISION_Z_WARN: telemetry warns when the
+        // smoothed camera z differs from OPENING_Z by more than this (camera pitch / height wrong).
+        public static double CELL_CONSISTENCY = 8, VISION_Z_MIN = 45, VISION_Z_MAX = 75, VISION_Z_WARN = 4, VISION_MAX_OMEGA = 3;
         public static double VISION_MAX_OFFSET = 18, TARGET_SLEW = 35, CELL_CONFIRM_WINDOW = .35, DOWN_Z_MAX = 90;
         public static int CELL_CONFIRM_FRAMES = 2, VISION_SEED_FRAMES = 2;
         public static double WEBCAM_SIGMA_BASE = 1, WEBCAM_SIGMA_RANGE = .0005, LL_SIGMA_BASE = 2, LL_SIGMA_RANGE = .0008;
@@ -236,7 +240,7 @@ public final class RobotConfig {
 
         // ---- calibration OpMode ----
         // TODO: Confirm step sizes for manual shooter calibration OpMode
-        public static double CAL_RPM_STEP = 100, CAL_RPM_FINE_STEP = 25, CAL_HOOD_STEP = .01; // hood: servo position
+        public static double CAL_RPM_STEP = 40, CAL_RPM_FINE_STEP = 20, CAL_HOOD_STEP = .01; // hood: servo position
     }
 
     // ===== Match snapshot: optional Panels edits only affect next START =====
