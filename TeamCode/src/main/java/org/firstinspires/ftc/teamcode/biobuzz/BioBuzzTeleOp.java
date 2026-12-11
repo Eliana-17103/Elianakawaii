@@ -6,6 +6,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.aimv3.*;
@@ -23,19 +24,24 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * <p>
  * ===================== CONTROLS =====================
  * GAMEPAD 1 (driver: drive + shoot + intake)
- * Left stick ........ drive (field-centric; TeleOpConfig DRIVE_HEADING_OFFSET sets which way is "away")
+ * FRONT of the robot = the launcher exit = the intake side (= Pedro's front; aim points it at the hive).
+ * Left stick ........ drive, field-centric from the Pedro field pose + alliance (TeleOpConfig BLUE_AWAY_HEADING_DEG):
+ *                     stick up = away from your alliance's drivers, however the robot started (Auto handoff too)
  * Right stick X ..... turn (ignored while aim is ON)
  * Left bumper ....... SHOOT (hold): auto-shot pulses when aim is ON and auto-shot is available,
  *                     otherwise continuous transfer while the launcher is spinning
  *                     (manual spin: set RobotConfig.Tuning.MANUAL_SPIN = true, speed MANUAL_SPIN_RPM)
  * Right / left trig . intake out / in (negative power = in)
- * Options ........... re-zero field-centric heading (robot's back faces away from you)
+ * Options ........... field-centric trim: point the FRONT (intake/launcher side) straight away from you and press.
+ *                     Only the driving changes; the Pedro pose (and aim) is not touched.
  *
  * GAMEPAD 2 (operator)
  * X ................. AIM toggle: turn toward target (disables gamepad 1 rotation while ON)
  * Y ................. switch hive cell
  * A ................. defense arm
- * During INIT: B = switch alliance
+ * B ................. flower intake up/down (during INIT: switch alliance)
+ * D-pad up / down .. hood up / down by HOOD_MANUAL_STEP (servo position; up = toward HOOD_SERVO_TOP).
+ *                     Manual mode only: while auto-shot runs, the calibration table owns the hood.
  * ====================================================
  */
 @TeleOp(name = "BioBuzz TeleOp (aimv3)", group = "TeleOp")
@@ -49,6 +55,8 @@ public final class BioBuzzTeleOp extends OpMode {
     private AimAssist aim;
     private LauncherController launcher;
     private String launcherError;
+    private Servo hood;                     // direct hood servo; used only when the launcher can't move it (fixed hood / launcher error)
+    private double hoodPos = Double.NaN;    // NaN = not commanded yet
     private Pose handoff; // Auto -> TeleOp pose, or null (then the alliance Auto start is used)
     private VisionSource camera;
     private String cameraStatus = "OFF";
@@ -65,6 +73,7 @@ public final class BioBuzzTeleOp extends OpMode {
     private Calibration profile;
     private int volley;
     private double manualRpm = MANUAL_START_RPM;
+    private double driveTrim; // Options correction to field-centric "away" (radians); never touches the Pedro pose
     private String aimNote = "", changeNote = "";
     private ShotSolver.State raw;
     private long sampledAt;
@@ -72,7 +81,7 @@ public final class BioBuzzTeleOp extends OpMode {
     private long lastLoop, lastTelemetry, lastVoltage;
     private double loopEma, loopPeak, cachedVoltage = Double.NaN;
     // ---- buttons ----
-    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge();
+    private final Edge g2b = new Edge(), g2x = new Edge(), g2y = new Edge(), g2a = new Edge(), g2up = new Edge(), g2down = new Edge();
     private final Edge g1options = new Edge();
 
     @Override
@@ -93,6 +102,7 @@ public final class BioBuzzTeleOp extends OpMode {
         intake = new IntakeSystem(hardwareMap);
         defense = new DefenseArm(hardwareMap);
         buildLauncher(); // always built: manual mode needs it even when auto-shot is off
+        hood = hardwareMap.tryGet(Servo.class, HOOD);
     }
 
     /** The alliance's Auto start (TeleOpConfig BLUE_START_*, mirrored for red), as used by BioBuzzAimTest. */
@@ -126,7 +136,8 @@ public final class BioBuzzTeleOp extends OpMode {
         }
         telemetry.addData("Pose", "%s", poseConfirmed ? "trusted" : "UNVERIFIED (aim direction may be wrong)");
         telemetry.addData("Launcher", launcherError == null ? (launcher == null ? "not built" : "ok") : "ERROR: " + launcherError);
-        telemetry.addData("Auto-shot", autoShotStatus(AIM_ONLY, Calibration.get(DEFAULT_BALL, Calibration.Mode.VELOCITY_ONLY)));
+        telemetry.addData("Auto-shot", autoShotStatus(AIM_ONLY, Calibration.get(DEFAULT_BALL, Calibration.Mode.BOTH)));
+        telemetry.addData("Calibration table", calibrationStatus());
         telemetry.addData("Valid aim / launcher / vision", aimValid() + " / " + launcherValid() + " / " + visionValid());
         telemetry.addLine("Press START when ready");
         telemetry.update();
@@ -143,7 +154,7 @@ public final class BioBuzzTeleOp extends OpMode {
         ball = requestedBall = DEFAULT_BALL == null ? Calibration.Ball.POLLEN : DEFAULT_BALL;
         tracker = new HiveTargetTracker();
         if (launcher == null) buildLauncher(); // config may have been fixed in Panels during INIT
-        profile = aimOnly ? null : Calibration.get(ball, Calibration.Mode.VELOCITY_ONLY); // fixed hood: VELOCITY_ONLY only
+        profile = aimOnly ? null : Calibration.get(ball, Calibration.Mode.BOTH); // RPM + hood servo position vs distance
         try {
             if (CAMERA == Camera.WEBCAM) camera = new WebcamHiveVision(hardwareMap);
             else if (CAMERA == Camera.LIMELIGHT)
@@ -162,7 +173,7 @@ public final class BioBuzzTeleOp extends OpMode {
             telemetry.addData("log unavailable", e.getMessage());
         }
         samplePose();
-        drive.resetHeading(raw.h); // field-centric zero = robot orientation at START (after the pose update, so it matches drive())
+        drive.syncImu(frontAngle()); // hub-IMU fallback continues from the field pose (after the pose update, so it matches drive())
         drive.reassertZeroPower(); // Pedro's first idle update set its own zero-power behaviour once
     }
 
@@ -202,10 +213,22 @@ public final class BioBuzzTeleOp extends OpMode {
             pipeline.invalidate();
         }
         if (g2a.pressed(gamepad2.a)) defense.toggle();
+        if (g2b.pressed(gamepad2.b)) intake.toggleFlower();
+        boolean hoodUp = g2up.pressed(gamepad2.dpad_up), hoodDown = g2down.pressed(gamepad2.dpad_down);
+        if (hoodUp != hoodDown) {
+            double current = currentHood();
+            double from = Double.isFinite(current) ? current : clampHoodServo(HOOD_MANUAL_START);
+            double toward = hoodUp ? HOOD_SERVO_TOP : HOOD_SERVO_BOTTOM; // sign-safe: top is the lower number
+            setHood(from + Math.signum(toward - from) * Math.abs(HOOD_MANUAL_STEP));
+        }
         ingestCamera(now);
 
         // ---------- gamepad 1: driver ----------
-        if (g1options.pressed(gamepad1.options)) drive.resetHeading(raw.h);
+        if (g1options.pressed(gamepad1.options)) {
+            // Front points away from the driver now. With a bad Pedro heading, only the IMU fallback is re-zeroed.
+            if (Double.isFinite(raw.h)) driveTrim = Vec.wrap(raw.h - TeleOpConfig.awayHeading(alliance() != Alliance.BLUE));
+            drive.syncImu(0);
+        }
         manualRpm = Math.max(MANUAL_MIN_RPM, Math.min(MANUAL_MAX_RPM, MANUAL_SPIN_RPM));
         boolean shootHeld = gamepad1.left_bumper;
 
@@ -242,7 +265,7 @@ public final class BioBuzzTeleOp extends OpMode {
                 } else aimNote = "";
             }
         }
-        drive.drive(gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, rotation, raw.h);
+        drive.driveField(gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, rotation, frontAngle());
 
         // ---------- launcher ----------
         boolean autoShot = aimOn && autoShotStatus(aimOnly, profile).equals("ready") && poseConfirmed && FIELD_VERIFIED;
@@ -273,6 +296,40 @@ public final class BioBuzzTeleOp extends OpMode {
         }
     }
 
+    /**
+     * Robot front angle relative to "away from your drivers" from the Pedro field heading (NaN if the heading is bad).
+     */
+    private double frontAngle() {
+        return FieldCentricMecanum.frontAngle(raw.h, TeleOpConfig.awayHeading(alliance() != Alliance.BLUE), driveTrim);
+    }
+
+    /**
+     * Manual hood move. Through the launcher when it owns the hood (keeps auto-shot's hood state honest), else direct.
+     */
+    private void setHood(double position) {
+        double p = clampHoodServo(position);
+        if (!Double.isFinite(p)) return;
+        if (launcher != null && !HOOD_FIXED_HARDWARE) {
+            if (launcher.setHoodManual(p)) hoodPos = p; // refused during a pulse/volley
+        } else if (hood != null) {
+            hood.setPosition(p);
+            hoodPos = p;
+        }
+    }
+
+    /** Hood servo position last commanded by anyone (auto-shot or manual), NaN if never. */
+    private double currentHood() {
+        double p = launcher != null ? launcher.hoodPosition() : Double.NaN;
+        return Double.isFinite(p) ? p : hoodPos;
+    }
+
+    private static String calibrationStatus() {
+        Calibration c = Calibration.get(DEFAULT_BALL, Calibration.Mode.BOTH);
+        if (c == null) return "NOT LOADED: " + Calibration.lastError();
+        return String.format(java.util.Locale.US, "%.0f-%.0f in, TOF %s", c.rpm.minDistance(), c.rpm.maxDistance(),
+                c.hasTof() ? "on" : "off (stationary shots only)");
+    }
+
     private String autoShotStatus(boolean aimOnlySetting, Calibration p) {
         return launcher == null ? "no launcher" : aimOnlySetting ? "off (AIM_ONLY)" : p == null ? "off (no calibration profile)" : "ready";
     }
@@ -298,7 +355,7 @@ public final class BioBuzzTeleOp extends OpMode {
 
     private void applyQueuedChanges(long now) {
         if (ball == requestedBall && sotm == requestedSotm && fire == requestedFire) return;
-        Calibration next = aimOnly ? null : Calibration.get(requestedBall, Calibration.Mode.VELOCITY_ONLY);
+        Calibration next = aimOnly ? null : Calibration.get(requestedBall, Calibration.Mode.BOTH);
         if (!aimOnly && next == null && requestedBall != ball) {
             changeNote = "no " + requestedBall + " profile; ball change refused";
             requestedBall = ball;
@@ -331,7 +388,7 @@ public final class BioBuzzTeleOp extends OpMode {
         if (!aimNote.isEmpty()) telemetry.addData("Aim note", aimNote);
         if (aimOn)
             telemetry.addData("Heading error / turn", "%.1f deg / %.2f", Math.toDegrees(aim.lastErrorRad()), aim.lastTurn());
-        telemetry.addData("Alliance / cell", alliance() + " / " + tracker.sign() + (tracker.confirmed(now) ? " (confirmed)" : " (CONFIRM: G2 B)"));
+        telemetry.addData("Alliance / cell", alliance() + " / " + tracker.sign() + (tracker.confirmed(now) ? " (confirmed)" : " (unconfirmed: G2 Y twice)"));
         telemetry.addData("Target", r.nominalFallback ? "odometry (vision shot infeasible)" : tracker.status);
         telemetry.addData("Shot gate", r.gate);
         if (r.shot != null)
@@ -351,11 +408,16 @@ public final class BioBuzzTeleOp extends OpMode {
         telemetry.addLine("===== DRIVE =====");
         telemetry.addData("Pedro x / y / heading", "%.1f / %.1f / %.1f deg", raw.p.x, raw.p.y, Math.toDegrees(raw.h));
         telemetry.addData("Pose", "%s", poseConfirmed ? "verified" : "UNVERIFIED");
-        telemetry.addData("Field-centric heading", "%.1f deg (%s)", Math.toDegrees(drive.fieldHeading()), drive.headingSource());
+        telemetry.addData("Front vs away", "%.1f deg (%s; 0 = intake/launcher side points away from you)", Math.toDegrees(drive.fieldHeading()), drive.headingSource());
+        telemetry.addData("Field-centric trim (Options)", "%.1f deg", Math.toDegrees(driveTrim));
         telemetry.addData("Hub IMU heading", "%.1f deg", Math.toDegrees(drive.imuHeading())); // should match if IMU_LOGO / IMU_USB are right
         telemetry.addLine("===== MECHANISMS =====");
         telemetry.addData("Intake", intake.status());
         telemetry.addData("Defense", defense.status());
+        double hoodNow = currentHood();
+        telemetry.addData("Hood servo (G2 D-pad)", launcher == null && hood == null ? "servo '" + HOOD + "' not found"
+                : Double.isFinite(hoodNow) ? String.format(java.util.Locale.US, "%.3f (top %.3f / bottom %.3f)%s", hoodNow, HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM,
+                autoShot ? ", auto-shot" : "") : "not moved yet");
         telemetry.addData("Vision", cameraStatus);
         telemetry.addData("Loop / avg / peak / solve ms", "%.1f / %.1f / %.1f / %.2f", loopMs, loopEma, loopPeak, r.solveMs);
         telemetry.update();

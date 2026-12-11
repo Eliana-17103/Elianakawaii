@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig;
  *
  * A servo does not move until you first press D-pad or Y with it selected; it then starts from its *_INIT value.
  * Copy the results into config: flower degrees -> TeleOpConfig FLOWER_UP_DEG / FLOWER_DOWN_DEG (position x FLOWER_RANGE_DEG);
- * hood positions -> RobotConfig HOOD_MAP_SERVO (with the matching measured angles in HOOD_MAP_DEG).
+ * hood travel limits -> RobotConfig HOOD_SERVO_TOP / HOOD_SERVO_BOTTOM (aimv3 uses raw hood servo positions, no degree map).
  */
 @Configurable
 @TeleOp(name="Servo Zeroer (hood + flower)",group="Tuning")

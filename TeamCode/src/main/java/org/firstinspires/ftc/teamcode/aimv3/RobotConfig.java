@@ -75,18 +75,16 @@ public final class RobotConfig {
     public static final double SHOOTER_YAW = 0;
     // TODO: Measure and confirm flywheel motor encoder ticks per rev, max RPM under load, and min operable RPM
     public static final double TICKS_PER_FLYWHEEL_REV = 28, MAX_RPM = 6000, MIN_RPM = 100; // MAX_RPM: use loaded, low-battery reachable speed
-    // TODO: Measure and confirm physical hood angle limits in degrees
-    public static final double HOOD_MIN = 40, HOOD_MAX = 87;
-    // Measure linkage: monotonically ordered physical hood degrees and matching servo positions.
-    // TODO: Measure and populate hood degree to servo position calibration mapping arrays
-    public static final double[] HOOD_MAP_DEG = {}, HOOD_MAP_SERVO = {};
-    // TODO: Measure and confirm fixed physical hood angle
-    public static final double FIXED_HOOD_DEG = 65; // measure fixed physical hood
-    // TODO: Confirm if hood is fixed hardware or motorized servo
-    public static final boolean HOOD_FIXED_HARDWARE = true; // FieldC robot has no hood servo
+    // ---- hood: RAW SERVO POSITION everywhere in aimv3 (calibration table, limits, tolerances, telemetry) ----
     // Hood servo travel limits, measured with ServoZeroer 2026-12-09. Bottom is the HIGHER number. Every hood
     // setPosition goes through clampHoodServo(), so nothing can drive the hood past these.
     public static final double HOOD_SERVO_BOTTOM = .920, HOOD_SERVO_TOP = .430;
+    /** Hood limits in servo position = the measured travel (declared after HOOD_SERVO_* on purpose). */
+    public static final double HOOD_MIN = Math.min(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM), HOOD_MAX = Math.max(HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM);
+    /** false (2026-12-10): LauncherController drives the "hood" servo from the calibration table. */
+    public static final boolean HOOD_FIXED_HARDWARE = false;
+    /** Only used when HOOD_FIXED_HARDWARE: the servo position every profile hood value must match. */
+    public static final double FIXED_HOOD_POS = HOOD_SERVO_BOTTOM;
 
     /** Clamps a hood servo position into [HOOD_SERVO_TOP, HOOD_SERVO_BOTTOM]; NaN for non-finite input (caller must not move the servo). */
     public static double clampHoodServo(double position) {
@@ -102,8 +100,9 @@ public final class RobotConfig {
     // ===== BUILD-ONLY camera mounting / intrinsics =====
     // TODO: Confirm webcam resolution settings
     public static final int WEBCAM_WIDTH = 640, WEBCAM_HEIGHT = 480;
-    // TODO: Calibrate and set webcam camera intrinsic parameters (FX, FY, CX, CY)
-    public static final double WEBCAM_FX = Double.NaN, WEBCAM_FY = Double.NaN, WEBCAM_CX = Double.NaN, WEBCAM_CY = Double.NaN;
+    // ThriftyCam intrinsics @ 640x480, ChArUco calibration 2026-12-11 (27 frames, RMS 0.10 px,
+    // tools/calibration/charuco_calibrate.py). Only valid at 640x480: recalibrate if resolution changes.
+    public static final double WEBCAM_FX = 463.295, WEBCAM_FY = 463.154, WEBCAM_CX = 316.284, WEBCAM_CY = 237.313;
     // TODO: Measure and confirm physical camera offset from robot center (forward, left, height in inches)
     public static final Vec CAMERA_OFFSET = new Vec(6, 0, 10); // robot frame; measure
     // TODO: Measure and confirm camera mount yaw and pitch angles in radians
@@ -130,7 +129,7 @@ public final class RobotConfig {
         public static boolean DEFAULT_SOTM_ENABLED = false;
         // TODO: Confirm default autonomous start cell configuration
         public static StartCell START_CELL = StartCell.CAD_DEFAULT;
-        public static Calibration.Ball DEFAULT_BALL = Calibration.Ball.POLLEN;
+        public static Calibration.Ball DEFAULT_BALL = Calibration.Ball.POLLEN; // Calibration.get has one table (Calibration.Nectar) for every ball
         // TODO: Confirm default firing mode (PRECISION vs RAPID)
         public static FireMode DEFAULT_FIRE_MODE = FireMode.PRECISION;
         // TODO: Confirm whether shot logging to disk should be enabled
@@ -168,12 +167,13 @@ public final class RobotConfig {
          * for the whole TeleOp, and G1 LB runs the transfer once the wheel is above MANUAL_FEED_MIN_RPM.
          * Live-editable in Panels: set false to let the wheel coast.
          */
-        public static boolean MANUAL_SPIN = false;
-        public static double MANUAL_SPIN_RPM = 2000;
+        public static boolean MANUAL_SPIN = true;
+        public static double MANUAL_SPIN_RPM = 3000;
 
         // ---- hood ----
         // TODO: Confirm hood settling time, deadband, readiness tolerance, and step size
-        public static double HOOD_SETTLE_S = .25, HOOD_DEADBAND = .3, HOOD_READY_TOL = .7, HOOD_SETTLE_STEP = 2;
+        // Servo-position units (full travel .430..920 = .49). Was .3 / .7 / 2 degrees; ~.01 servo per degree assumed.
+        public static double HOOD_SETTLE_S = .25, HOOD_DEADBAND = .003, HOOD_READY_TOL = .007, HOOD_SETTLE_STEP = .02;
 
         // ---- feed timing: PRECISION (pollen = unprefixed, nectar = NECTAR_) ----
         // TODO: Measure and confirm delay in seconds from feeder command to ball release
@@ -214,6 +214,12 @@ public final class RobotConfig {
         public static double SOLVER_BUDGET_MS = 2; // per-loop budget for the outward grid (spread over loops, paused while feeding); center/cached always solved
         public static double OPTIMIZER_HZ = 15, GRID_STEP = 1.5, SCORE_A = 100, SCORE_B = 80;
         public static int GRID_RADIUS = 4;
+        /**
+         * Flight-time model. false (default): stationary shots straight from the table (distance -> RPM + hood), no
+         * time of flight needed; SOTM is refused. true: needs a measured TOF column; enables SOTM lead and the entry
+         * clearance/angle check. Read when the profile is built (START / ball change).
+         */
+        public static boolean USE_TOF = false;
         public static Interp TABLE_INTERP = Interp.PCHIP;
         public static int POLY_DEGREE = 2; // applied when a profile is built
 
@@ -230,7 +236,7 @@ public final class RobotConfig {
 
         // ---- calibration OpMode ----
         // TODO: Confirm step sizes for manual shooter calibration OpMode
-        public static double CAL_RPM_STEP = 100, CAL_RPM_FINE_STEP = 25, CAL_HOOD_STEP = 1;
+        public static double CAL_RPM_STEP = 100, CAL_RPM_FINE_STEP = 25, CAL_HOOD_STEP = .01; // hood: servo position
     }
 
     // ===== Match snapshot: optional Panels edits only affect next START =====
@@ -319,7 +325,7 @@ public final class RobotConfig {
                 && (!VOLTAGE_COMP_F || (between(NOMINAL_VOLTAGE, 8, 15) && between(F_UPDATE_FRACTION, 0, .5)))
                 && between(PRESPIN_RPM, 0, MAX_RPM) && (PRESPIN_RPM == 0 || PRESPIN_RPM >= MIN_RPM) && between(ABORT_SPIN_S, 0, 2)
                 && between(RPM_DEADBAND, 0, Math.min(RPM_TOL, NECTAR_RPM_TOL))
-                && between(HOOD_SETTLE_S, 0, 3) && between(HOOD_READY_TOL, .01, 5) && between(HOOD_DEADBAND, 0, HOOD_READY_TOL) && between(HOOD_SETTLE_STEP, .1, 10)
+                && between(HOOD_SETTLE_S, 0, 3) && between(HOOD_READY_TOL, .0005, .1) && between(HOOD_DEADBAND, 0, HOOD_READY_TOL) && between(HOOD_SETTLE_STEP, .001, .5)
                 && between(FEED_POWER, 0, 1) && between(MIN_OFF_S, 0, 1)
                 && profileValid(FEED_PULSE_S, RECOVERY_S, READY_S, RPM_TOL) && profileValid(NECTAR_FEED_PULSE_S, NECTAR_RECOVERY_S, NECTAR_READY_S, NECTAR_RPM_TOL)
                 && between(RAPID_PULSE_S, .01, 2) && between(RAPID_OFF_S, 0, 5) && between(RAPID_RPM_DROP, 0, MAX_RPM)
@@ -343,7 +349,7 @@ public final class RobotConfig {
      */
     public static boolean tuningValid() {
         return aimValid() && visionValid() && launcherValid() && opModeValid()
-                && between(CAL_RPM_STEP, 1, 1000) && between(CAL_RPM_FINE_STEP, 1, 1000) && between(CAL_HOOD_STEP, .05, 10);
+                && between(CAL_RPM_STEP, 1, 1000) && between(CAL_RPM_FINE_STEP, 1, 1000) && between(CAL_HOOD_STEP, .0005, .1);
     }
 
     static boolean between(double x, double a, double b) {

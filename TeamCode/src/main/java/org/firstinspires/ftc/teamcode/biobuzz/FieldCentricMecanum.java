@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.aimv3.Vec;
 
 import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.*;
 import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
@@ -20,7 +21,7 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
 public final class FieldCentricMecanum {
     private final DcMotor lf, lb, rf, rb;
     private final IMU imu;
-    private double lastHeading, lastImuHeading, pinpointZero = Double.NaN;
+    private double lastHeading, lastImuHeading, pinpointZero = Double.NaN, imuBase;
     private String headingSource = "hub IMU";
 
     public FieldCentricMecanum(HardwareMap hw) {
@@ -52,7 +53,56 @@ public final class FieldCentricMecanum {
      */
     public void resetHeading(double pinpointHeading) {
         imu.resetYaw();
+        imuBase = 0;
         pinpointZero = pinpointHeading;
+    }
+
+    /**
+     * Robot FRONT (Pedro front = launcher exit = intake side) angle relative to "away from the driver", CCW+, radians.
+     * 0 = front points straight away from the driver. NaN if the Pedro heading is NaN.
+     *
+     * @param pedroHeading Pedro field heading (radians)
+     * @param awayHeading  Pedro field heading that points away from this alliance's drivers (TeleOpConfig.awayHeading)
+     * @param trim         driver correction from Options (radians, 0 = none)
+     */
+    public static double frontAngle(double pedroHeading, double awayHeading, double trim) {
+        return Vec.wrap(pedroHeading - awayHeading - trim);
+    }
+
+    /**
+     * Heading fed to mix(): front angle + DRIVE_HEADING_OFFSET (mix() works in the FieldC motor frame).
+     */
+    public static double mixHeading(double frontAngle) {
+        return frontAngle + DRIVE_HEADING_OFFSET;
+    }
+
+    /**
+     * Re-zero the hub-IMU fallback so it continues from this front angle (call at START and after Options).
+     */
+    public void syncImu(double frontAngle) {
+        imu.resetYaw();
+        imuBase = Double.isFinite(frontAngle) ? frontAngle : 0;
+    }
+
+    /**
+     * Field-pose field-centric: "away" comes from the Pedro pose and alliance, not from how the robot faced at START.
+     *
+     * @param frontAngle frontAngle(...) this loop; NaN (or DRIVE_HEADING_PINPOINT false) falls back to the hub IMU + syncImu base
+     */
+    public void driveField(double leftX, double leftY, double rightX, Double rotationOverride, double frontAngle) {
+        lastImuHeading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        if (DRIVE_HEADING_PINPOINT && Double.isFinite(frontAngle)) {
+            lastHeading = frontAngle;
+            headingSource = "Pinpoint field pose";
+        } else {
+            lastHeading = Vec.wrap(lastImuHeading + imuBase);
+            headingSource = "hub IMU";
+        }
+        double[] p = mix(leftX, leftY, rightX, rotationOverride, mixHeading(lastHeading), NORMAL_SPEED);
+        lf.setPower(p[0]);
+        lb.setPower(p[1]);
+        rf.setPower(p[2]);
+        rb.setPower(p[3]);
     }
 
     /**
@@ -90,7 +140,7 @@ public final class FieldCentricMecanum {
             lastHeading = pinpointHeading - pinpointZero;
             headingSource = "Pinpoint";
         } else {
-            lastHeading = lastImuHeading;
+            lastHeading = lastImuHeading + imuBase;
             headingSource = "hub IMU";
         }
         double[] p = mix(leftX, leftY, rightX, rotationOverride, lastHeading + DRIVE_HEADING_OFFSET, NORMAL_SPEED);

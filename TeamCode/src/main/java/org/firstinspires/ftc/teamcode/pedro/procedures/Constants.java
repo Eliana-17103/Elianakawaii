@@ -17,11 +17,18 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
+    /*
+     * ROBOT FRAME ROTATED 180 deg (2026-12-10): Pedro's front = the LAUNCHER side = the old physical back.
+     * Drivetrain: diagonal motor names swapped (FL<->BR, FR<->BL); the slot directions stay the same.
+     * Localizer: both pod offsets negated and both pod encoder directions flipped.
+     * Field-centric TeleOp is unaffected: it uses heading changes plus TeleOpConfig.DRIVE_HEADING_OFFSET.
+     * To undo, revert all of these together. Verify with BioBuzzFrameCheck (launcher-first push = FORWARD).
+     */
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("left_front_drive");
-        c.frontRightName.set("right_front_drive");
-        c.backLeftName.set("left_back_drive");
-        c.backRightName.set("right_back_drive");
+        c.frontLeftName.set("right_back_drive");
+        c.frontRightName.set("left_back_drive");
+        c.backLeftName.set("right_front_drive");
+        c.backRightName.set("left_front_drive");
         c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
@@ -30,10 +37,10 @@ public class Constants {
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("poop");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(1.9198956827479086);
-        c.yPodOffset.set(7.197626068836123);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.xPodOffset.set(-1.9198956827479086); // was +1.9198956827479086 before the 180 deg frame rotation
+        c.yPodOffset.set(-7.197626068836123);  // was +7.197626068836123
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);  // was REVERSED
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED); // was FORWARD
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });

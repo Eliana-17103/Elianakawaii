@@ -212,7 +212,47 @@ public final class ShotSolver {
         return order[index];
     }
 
+    /**
+     * No flight-time model (USE_TOF off): aim the launcher exit straight at the point and read RPM + hood from the table
+     * at the horizontal exit-to-point distance. Stationary only; no entry-angle check (the table itself was measured scoring).
+     */
+    static Solution solveStationary(State state, HiveGeometry.Cell cell, Vec targetPoint, Calibration calibration, boolean sotm) {
+        Solution solution = new Solution();
+        solution.entry = targetPoint;
+        solution.tof = solution.descent = Double.NaN;
+        if (sotm) {
+            solution.reason = "SOTM needs USE_TOF + a measured TOF column";
+            return solution;
+        }
+        double heading = geometricHeading(state, targetPoint);
+        if (!Double.isFinite(heading)) {
+            solution.reason = "target too close";
+            return solution;
+        }
+        Vec exit = state.p.add(new Vec(SHOOTER.x, SHOOTER.y, 0).yaw(heading));
+        double distance = targetPoint.sub(exit).xy();
+        solution.heading = heading;
+        solution.distance = distance;
+        solution.error = Vec.wrap(heading - (state.h + state.omega * RELEASE_DELAY + .5 * state.alpha * RELEASE_DELAY * RELEASE_DELAY));
+        solution.arm = targetPoint.sub(cell.center).dot(cell.outward) + OPENING_OUTWARD;
+        // Half an inch of slack at the ends (odometry noise at the first/last recorded spot); the table clamps, never extrapolates.
+        if (distance < calibration.rpm.minDistance() - .5 || distance > calibration.rpm.maxDistance() + .5) {
+            solution.reason = String.format(java.util.Locale.US, "outside calibrated range %.0f-%.0f in", calibration.rpm.minDistance(), calibration.rpm.maxDistance());
+            return solution;
+        }
+        solution.rpm = calibration.rpm.get(distance);
+        solution.hood = calibration.hood.get(distance);
+        if (!Double.isFinite(solution.rpm) || !Double.isFinite(solution.hood) || solution.rpm < MIN_RPM || solution.rpm > MAX_RPM || solution.hood < HOOD_MIN || solution.hood > HOOD_MAX) {
+            solution.reason = "actuator limit";
+            return solution;
+        }
+        solution.valid = true;
+        solution.reason = "ok (no TOF model)";
+        return solution;
+    }
+
     private static Solution solvePoint(State state, HiveGeometry.Cell cell, Vec targetPoint, Calibration calibration, double radius, boolean sotm) {
+        if (calibration.tof == null) return solveStationary(state, cell, targetPoint, calibration, sotm);
         Solution solution = new Solution();
         solution.entry = targetPoint;
         solution.reason = "no calibrated root";

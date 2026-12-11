@@ -11,13 +11,13 @@ import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
  * A latched pulse freezes RPM/hood until it ends; RAPID also latches them for the whole volley.
  */
 public final class LauncherController {
-    private final LaunchTable hoodMap;
     private final DcMotorEx flywheel;
     private final Servo hood;
     private final DcMotor feeder;
     private final FeedSequencer feed = new FeedSequencer();
     private double rpm, hoodDeg = Double.NaN, settleAnchor = Double.NaN, kpCoeff, kiCoeff, kdCoeff, kfCoeff = Double.NaN;
     private double pulsePower, lastTps = Double.NaN, lastFeed = Double.NaN, voltage = Double.NaN, loopSeconds;
+    private double lastHoodPos = Double.NaN; // last servo position actually commanded (auto or manual)
     private long inTol, hoodChanged, spinDownUntil, spinStart, pulseEnd;
     private boolean ready, gainsApplied, coasting, volleyLatched, tracking;
     private double lastMeasured = Double.NaN, spinUpS = Double.NaN, dipRpm = Double.NaN, recoveryS = Double.NaN, dipMin, dipTol = RPM_TOL;
@@ -33,26 +33,19 @@ public final class LauncherController {
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         if (SHOOTER_VERIFIED && (!Double.isFinite(TICKS_PER_FLYWHEEL_REV) || TICKS_PER_FLYWHEEL_REV <= 0 || !launcherValid() || (KP == 0 && KF == 0)))
             throw new IllegalArgumentException("Set measured encoder ratio and tuned PIDF first");
-        if (SHOOTER_VERIFIED && hood != null) {
-            for (double val : HOOD_MAP_SERVO)
-                if (!Double.isFinite(val) || clampHoodServo(val) != val)
-                    throw new IllegalArgumentException("hood map servo position outside HOOD_SERVO_TOP..HOOD_SERVO_BOTTOM");
-            hoodMap = new LaunchTable(HOOD_MAP_DEG, HOOD_MAP_SERVO).useLinear();
-            if (!hoodMap.inRange(HOOD_MIN) || !hoodMap.inRange(HOOD_MAX))
-                throw new IllegalArgumentException("hood map must cover mechanical range");
-        } else hoodMap = null;
-        if (SHOOTER_VERIFIED && hood == null && !(FIXED_HOOD_DEG >= HOOD_MIN && FIXED_HOOD_DEG <= HOOD_MAX))
-            throw new IllegalArgumentException("FIXED_HOOD_DEG outside HOOD_MIN..HOOD_MAX");
+        // Hood values are raw servo positions (no degree map); every write goes through clampHoodServo().
+        if (SHOOTER_VERIFIED && hood == null && !(FIXED_HOOD_POS >= HOOD_MIN && FIXED_HOOD_POS <= HOOD_MAX))
+            throw new IllegalArgumentException("FIXED_HOOD_POS outside HOOD_MIN..HOOD_MAX");
         stop();
     }
 
     /**
      * A valid setpoint for presets, calibration and Autonomous (no solver involved).
      */
-    public static ShotSolver.Solution setpoint(double rpm, double hoodDeg) {
+    public static ShotSolver.Solution setpoint(double rpm, double hoodServo) {
         ShotSolver.Solution solution = new ShotSolver.Solution();
         solution.rpm = rpm;
-        solution.hood = hoodDeg;
+        solution.hood = hoodServo;
         solution.valid = true;
         solution.reason = "setpoint";
         return solution;
@@ -87,8 +80,28 @@ public final class LauncherController {
         return rpm;
     }
 
+    /** Auto-shot hood setpoint (servo position), NaN when none. */
     public double targetHood() {
         return hoodDeg;
+    }
+
+    /** Last hood servo position actually commanded (auto or manual), NaN before the first. */
+    public double hoodPosition() {
+        return lastHoodPos;
+    }
+
+    /**
+     * Manual hood (TeleOp manual mode, calibration). Clamped to the measured travel. Returns false when this controller
+     * has no hood servo or a pulse/volley is in progress. The next auto-shot setpoint re-commands the hood and restarts
+     * the settle timer, so a manual move can never leave auto-shot believing the hood is somewhere else.
+     */
+    public boolean setHoodManual(double position) {
+        double p = clampHoodServo(position);
+        if (hood == null || !Double.isFinite(p) || feed.feeding() || volleyLatched) return false;
+        hood.setPosition(p);
+        lastHoodPos = p;
+        hoodDeg = settleAnchor = Double.NaN;
+        return true;
     }
 
     public boolean ready() {
@@ -310,8 +323,11 @@ public final class LauncherController {
                     settleAnchor = hoodDeg;
                 }
                 if (hood != null) {
-                    double servoPos = clampHoodServo(hoodMap.get(hoodDeg)); // hard travel limits
-                    if (Double.isFinite(servoPos)) hood.setPosition(servoPos);
+                    double servoPos = clampHoodServo(hoodDeg); // hood is a servo position; hard travel limits
+                    if (Double.isFinite(servoPos)) {
+                        hood.setPosition(servoPos);
+                        lastHoodPos = servoPos;
+                    }
                 }
             }
         }
@@ -353,8 +369,8 @@ public final class LauncherController {
             return "RPM outside MIN_RPM..MAX_RPM";
         if (!Double.isFinite(solution.hood) || solution.hood < HOOD_MIN || solution.hood > HOOD_MAX)
             return "hood outside HOOD_MIN..HOOD_MAX";
-        if (hood == null && Math.abs(solution.hood - FIXED_HOOD_DEG) >= .01)
-            return "profile hood != FIXED_HOOD_DEG";
+        if (hood == null && Math.abs(solution.hood - FIXED_HOOD_POS) > HOOD_READY_TOL)
+            return "profile hood != FIXED_HOOD_POS";
         return null;
     }
 
