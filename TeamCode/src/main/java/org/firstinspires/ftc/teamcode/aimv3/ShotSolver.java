@@ -101,9 +101,10 @@ public final class ShotSolver {
      */
     public static Solution solve(State state, HiveGeometry.Cell cell, Calibration calibration, double radius, boolean sotm, Vec cachedUV) {
         Solution preview = new Solution();
-        preview.entry = cell.center;
-        preview.heading = geometricHeading(state, cell.center);
-        preview.distance = cell.center.sub(state.p.add(new Vec(SHOOTER.x, SHOOTER.y, 0).yaw(preview.heading))).xy();
+        Vec aimPoint = cell.point(depthAimOffset(state, cell, radius), 0); // = cell.center when straight on or AIM_DEPTH_IN = 0
+        preview.entry = aimPoint;
+        preview.heading = geometricHeading(state, aimPoint);
+        preview.distance = aimPoint.sub(state.p.add(new Vec(SHOOTER.x, SHOOTER.y, 0).yaw(preview.heading))).xy();
         if (!state.finite()) {
             preview.reason = "invalid odometry";
             return preview;
@@ -124,10 +125,26 @@ public final class ShotSolver {
             preview.reason = "ball does not fit the opening";
             return preview;
         }
-        Solution center = solvePoint(state, cell, cell.center, calibration, radius, sotm);
+        Solution center = solvePoint(state, cell, aimPoint, calibration, radius, sotm);
         if (center.valid) return center;
         preview.reason = center.reason;
         return preview; // invalid: keep the geometric heading so the robot still turns sensibly
+    }
+
+    /**
+     * Axis offset (inches, along the opening) where the horizontal line from the robot to the point AIM_DEPTH_IN behind
+     * the opening center crosses the opening. Robot f inches in front of the opening and l inches to the side:
+     * offset = l * k / (f + k), toward the robot's side (0 straight on). Clamped so clearance >= radius + MARGIN.
+     */
+    static double depthAimOffset(State state, HiveGeometry.Cell cell, double radius) {
+        double k = AIM_DEPTH_IN;
+        if (!(k > 0) || !state.p.finite()) return 0;
+        Vec rel = state.p.sub(cell.center);
+        double front = rel.dot(cell.outward), side = rel.dot(cell.axis); // dot() of horizontal unit vectors: z ignored
+        if (!(front > 1)) return 0; // beside/behind the opening plane: no sensible depth correction
+        double offset = side * k / (front + k), need = radius + MARGIN;
+        while (Math.abs(offset) > .05 && HiveGeometry.clearance(offset, 0) < need) offset -= Math.signum(offset) * .1;
+        return Math.abs(offset) <= .05 ? 0 : offset;
     }
 
     /**

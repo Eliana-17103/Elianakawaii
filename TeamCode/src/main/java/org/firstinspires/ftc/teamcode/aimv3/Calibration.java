@@ -9,9 +9,23 @@ public final class Calibration {
 
     public enum Ball {POLLEN, NECTAR}
 
+    // ===================== POLLEN, measured 2026-12-11 with LauncherCalibrationV3 =====================
+    // distance = launcher exit -> hive opening center, horizontal inches (same as the solver). Battery 12.2-12.6 V.
+    // Merged near-duplicates (two points 0.1 in apart with different RPM would give PCHIP a 200 RPM/in spike):
+    //   56.8 in / 2400 + 56.9 in / 2420 (hood .34)  ->  56.85 in / 2410
+    //   62.74 in + 62.7 in (2500, hood .36)          ->  62.72 in
+    // Outside 21.7-70.65 in the solver refuses the shot (no extrapolation): drive closer/farther or use manual.
+    static final class Pollen {
+        static final double[]
+                distances = {21.70, 27.70, 34.10, 40.01, 46.02, 50.11, 56.85, 62.72, 70.65},
+                rpm       = {2080,  2240,  2280,  2300,  2360,  2380,  2410,  2500,  2620},
+                hoodServo = {.07,   .12,   .14,   .21,   .29,   .32,   .34,   .36,   .48},
+                tof       = {};
+    }
+
     // ===================== PASTE FROM LauncherCalibrationV3 (NECTAR) =====================
-    // Replace the four lines below with the four lines the calibration OpMode prints (or build them from
-    // /sdcard/FIRST/LauncherCal.csv: distance_in, rpm_set, hood_servo, tof_s). At least 2 points, distances all different.
+    // Same format as Pollen. Empty = no NECTAR auto-shot (Calibration.get returns null for NECTAR).
+    // At least 2 points, distances all different.
     // tof may be left empty ({}) or contain Double.NaN: it is only used when RobotConfig.Tuning.USE_TOF is true.
     static final class Nectar {
         static final double[]
@@ -78,23 +92,30 @@ public final class Calibration {
     }
 
     /**
-     * The profile, or null (reason in lastError()). Only the NECTAR table exists for now: every ball gets it.
+     * The profile for this ball (POLLEN -> Pollen table, NECTAR -> Nectar table), or null (reason in lastError()).
      * The TOF column is used only when RobotConfig.Tuning.USE_TOF and every entry is a real number.
      */
     public static Calibration get(Ball ball, Mode mode) {
+        boolean nectar = ball == Ball.NECTAR;
+        double[] distances = nectar ? Nectar.distances : Pollen.distances, hoodServo = nectar ? Nectar.hoodServo : Pollen.hoodServo,
+                rpm = nectar ? Nectar.rpm : Pollen.rpm, tofColumn = nectar ? Nectar.tof : Pollen.tof;
+        if (distances.length == 0) {
+            lastError = "no " + (nectar ? "NECTAR" : "POLLEN") + " table yet";
+            return null;
+        }
         double[] tof = null;
         if (RobotConfig.Tuning.USE_TOF) {
-            boolean usable = Nectar.tof.length == Nectar.distances.length;
-            for (double t : Nectar.tof) usable &= Double.isFinite(t);
+            boolean usable = tofColumn.length == distances.length;
+            for (double t : tofColumn) usable &= Double.isFinite(t);
             if (!usable) {
                 lastError = "USE_TOF is on but the TOF column is missing or has NaN";
                 return null;
             }
-            tof = Nectar.tof;
+            tof = tofColumn;
         }
         try {
             Calibration c = new Calibration(mode, RobotConfig.OPENING_Z, RobotConfig.SHOOTER.z,
-                    Nectar.distances, Nectar.hoodServo, Nectar.rpm, tof);
+                    distances, hoodServo, rpm, tof);
             lastError = "";
             return c;
         } catch (IllegalArgumentException e) {

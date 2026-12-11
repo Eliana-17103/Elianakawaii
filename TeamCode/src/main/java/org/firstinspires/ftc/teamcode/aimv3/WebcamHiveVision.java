@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.aimv3;
 
 import android.util.Size;
 
+import com.bylazar.camerastream.PanelsCameraStream;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
@@ -30,12 +31,14 @@ public final class WebcamHiveVision implements VisionSource {
         processor = builder.build();
         portal = new VisionPortal.Builder().setCamera(hardwareMap.get(WebcamName.class, WEBCAM))
                 .setCameraResolution(new Size(WEBCAM_WIDTH, WEBCAM_HEIGHT)).addProcessor(processor).build();
+        PanelsCameraStream.INSTANCE.startStream(portal, 15);
     }
 
     public void start() {
     } // portal starts streaming when created; close once at OpMode stop
 
     public void close() {
+        PanelsCameraStream.INSTANCE.stopStream();
         portal.close();
     }
 

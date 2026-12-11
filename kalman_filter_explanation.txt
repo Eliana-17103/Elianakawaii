@@ -1,0 +1,147 @@
+================================================================================
+          KALMAN FILTER ARCHITECTURE & IMPLEMENTATION IN ELIANAKAWAII 2.0
+================================================================================
+
+1. OVERVIEW & SYSTEM PURPOSE
+--------------------------------------------------------------------------------
+In this FTC robot codebase, the Kalman Filter (`TargetKalman.java`) is used to
+estimate the 2D position (x, y) of the stationary target opening (the "Hive"
+opening) in the robot's raw-odometry world frame.
+
+Key Architectural Principles:
+1. Odometry Frame Random Walk:
+   The physical target opening is stationary on the field. However, because the
+   robot's wheel/sensor odometry drifts over time in x and y, the opening's
+   apparent position in the raw-odometry coordinate frame experiences a 2D
+   random walk. The Kalman filter tracks this drift dynamically.
+2. 2D Filter for 3D Target:
+   Odometry drift only affects x/y translation. Target height (z) is fixed by
+   field CAD geometry (`OPENING_Z`). Thus, state estimation is reduced to 2D
+   (x, y), dramatically simplifying computation while handling 3D vision evidence
+   via pre-filter height gating and z-residual tracking.
+3. Decoupled Corrections (Fail-Safe Design):
+   The Kalman filter NEVER mutates or overwrites the robot's main pose/odometry
+   estimator. Instead, it computes a position offset correction:
+     correction = state (estimated target x/y) - nominal target x/y
+   If vision fails, drops, or becomes stale, the system seamlessly falls back to
+   raw odometry targeting without state discontinuities.
+
+
+2. MATHEMATICAL FORMULATION & CODE IMPLEMENTATION
+--------------------------------------------------------------------------------
+Class: org.firstinspires.ftc.teamcode.aimv3.TargetKalman
+
+A. State Vector & Covariance Simplification:
+   - State Vector:
+       x_hat = [ stateX ]
+               [ stateY ]
+   - Covariance Matrix:
+       P_matrix = P * I_2 = [ P  0 ]
+                            [ 0  P ]
+     By assuming isotropic process and measurement noise across the x and y axes,
+     the 2x2 covariance matrix reduces to a single scalar `covarianceP`. This
+     eliminates matrix inversion overhead and reduces operations to scalar math,
+     which is ideal for real-time FTC Java control loops.
+
+B. Initialization & Seeding:
+   - On the first valid observation (or after `reset()`):
+       stateX = measurement.x
+       stateY = measurement.y
+       covarianceP = measurementSigma^2
+       initialized = true
+   - Seed Verification (`HiveTargetTracker.java`):
+     To avoid seeding on single noise spikes, 2 consecutive spatially consistent
+     frames (`VISION_SEED_FRAMES = 2`, within `CELL_CONSISTENCY = 8` inches and
+     `CELL_CONFIRM_WINDOW = 0.35`s) are required to seed an empty filter.
+
+C. Predict Step (Process Update / Odometry Drift):
+   Between frames, process noise accumulates proportionally to elapsed time Δt:
+     Δt = (timestampNs - lastTimestampNs) * 1e-9  [seconds]
+     covarianceP += KALMAN_Q * Δt
+   Where:
+     - `KALMAN_Q` = Process noise spectral density (default: 0.5 in^2/s per axis).
+     - State prediction x_hat remains constant (stationary target model).
+
+D. Innovation & Covariance:
+   Given vision measurement z = (measurementVec.x, measurementVec.y) with variance
+   R = measurementSigma^2:
+     innovationX = z.x - stateX
+     innovationY = z.y - stateY
+     innovationCovarianceS = covarianceP + R
+
+E. Outlier Gating (Chi-Square / Mahalanobis Distance Test):
+   To filter out false detections, specular reflections, or corrupted frames:
+     Mahalanobis_Distance_Squared = (innovationX^2 + innovationY^2) / S
+   Since innovation is 2D with isotropic covariance S * I_2, this squared distance
+   follows a Chi-Square distribution with 2 degrees of freedom (chi^2(2)).
+     Gate Condition:
+       If (innovationX^2 + innovationY^2) / S > KALMAN_GATE:
+         rejectedObservationsCount++
+         return false  (Observation rejected as outlier)
+   - `KALMAN_GATE` = 13.82, representing the 99.9th percentile confidence limit
+     for a chi^2(2) distribution.
+
+F. Measurement Update (Correction Step):
+   If observation passes the chi-square gate:
+     kalmanGainK = covarianceP / S
+     stateX += kalmanGainK * innovationX
+     stateY += kalmanGainK * innovationY
+     covarianceP = (1 - kalmanGainK) * covarianceP
+     acceptedObservationsCount++
+     return true
+
+
+3. INTEGRATION WITH HIVE TARGET TRACKER & AIMING PIPELINE
+--------------------------------------------------------------------------------
+Class: org.firstinspires.ftc.teamcode.aimv3.HiveTargetTracker
+
+1. Motion-Latency Compensation via Pose History (`PoseHistory`):
+   When a vision detection frame arrives with timestamp `captureNs`, the tracker
+   looks up the exact historical robot pose at that specific timestamp in
+   `PoseHistory`. The world detection point is reconstructed as:
+     P_world = RobotPose(t_capture) + Rot(Yaw(t_capture)) * CameraPoint + WorldOffset
+   This completely removes visual processing and pipeline transport latency.
+
+2. Inverse-Variance Multi-Observation Weighting:
+   If multiple valid target detections appear in a single frame, they are combined
+   using inverse-variance weighting:
+     weight_i = 1 / sigma_i^2
+     centroid = Σ (point_i * weight_i) / Σ weight_i
+
+3. Height Gating & Camera Calibration Diagnostics:
+   Before sending a measurement to the 2D Kalman filter, `HiveTargetTracker` verifies:
+     VISION_Z_MIN <= worldPoint.z <= VISION_Z_MAX  (Default: 45 to 75 inches)
+   Additionally, an Exponential Moving Average (EMA) of the height residual is
+   tracked (`zResidual = camera_z - nominal_z`). If `abs(zResidual) > VISION_Z_WARN`
+   (4 inches), telemetry alerts the drive team to check physical camera pitch/offset.
+
+4. Output Target Slew-Rate Limiting:
+   The raw position correction `correctionFrom(nominalCenter)` is rate-limited in
+   `target()` by `TARGET_SLEW` (35 in/s) to prevent sharp step discontinuities in
+   shooter pan/aim control when new vision updates arrive.
+
+5. Shot Readiness / Settling Check:
+   `settling()` returns true whenever the desired correction from the Kalman filter
+   differs from the current slewed correction by more than `LATERAL_TOL`. Shooter
+   firing logic uses this to hold shots until tracking has stabilized.
+
+
+4. SUMMARY OF TUNING CONSTANTS (RobotConfig.java)
+--------------------------------------------------------------------------------
+- KALMAN_Q = 0.5            : Process noise variance rate (in^2/s per axis).
+- KALMAN_GATE = 13.82       : Chi-Square 2 DOF 99.9% outlier rejection threshold.
+- VISION_MAX_SIGMA = 30     : Maximum allowable measurement standard deviation (in).
+- MAX_VISION_AGE = 0.25     : Max camera pipeline latency allowed (seconds).
+- VISION_HOLD = 0.45        : Duration to hold vision lock without new updates (seconds).
+- CELL_CONSISTENCY = 8.0    : Max spatial jump allowed for frame agreement (inches).
+- TARGET_SLEW = 35.0        : Max slew rate for applying target corrections (in/s).
+- VISION_Z_MIN / MAX = 45/75: Z-height acceptance window for UP target evidence (in).
+
+
+5. KEY SOURCE FILES FOR REFERENCE
+--------------------------------------------------------------------------------
+- Target Kalman Filter : TeamCode/src/main/java/org/firstinspires/ftc/teamcode/aimv3/TargetKalman.java
+- Vision & Target Logic: TeamCode/src/main/java/org/firstinspires/ftc/teamcode/aimv3/HiveTargetTracker.java
+- Tuning Parameters    : TeamCode/src/main/java/org/firstinspires/ftc/teamcode/aimv3/RobotConfig.java
+- Telemetry & Usage    : TeamCode/src/main/java/org/firstinspires/ftc/teamcode/biobuzz/BioBuzzTeleOp.java
+================================================================================

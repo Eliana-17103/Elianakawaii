@@ -13,6 +13,7 @@ import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
+import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
@@ -50,10 +51,23 @@ import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.WEBCAM_WIDTH;
 @TeleOp(name = "Utility: ThriftyCam Frame Capture", group = "Utility")
 public class ThriftyCamFrameCapture extends LinearOpMode {
 
+    /** Default physical size (edge of black square, in inches) for tags not in official FTC library. */
+    public static double CUSTOM_TAG_SIZE_INCHES = 2.0;
+
+    private static AprilTagLibrary getExtendedTagLibrary() {
+        AprilTagLibrary.Builder libBuilder = new AprilTagLibrary.Builder()
+                .addTags(AprilTagGameDatabase.getCurrentGameTagLibrary());
+        // Add common tag IDs 0..30 with default tag size if not already defined
+        for (int id = 0; id <= 30; id++) {
+            libBuilder.addTag(id, "Tag " + id, CUSTOM_TAG_SIZE_INCHES, DistanceUnit.INCH);
+        }
+        return libBuilder.build();
+    }
+
     @Override
     public void runOpMode() {
         AprilTagProcessor.Builder tagBuilder = new AprilTagProcessor.Builder()
-                .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+                .setTagLibrary(getExtendedTagLibrary())
                 .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES);
         boolean calibrated = Double.isFinite(WEBCAM_FX) && Double.isFinite(WEBCAM_FY)
                 && Double.isFinite(WEBCAM_CX) && Double.isFinite(WEBCAM_CY) && WEBCAM_FX > 0 && WEBCAM_FY > 0;
@@ -66,7 +80,7 @@ public class ThriftyCamFrameCapture extends LinearOpMode {
                 .enableLiveView(true)
                 .addProcessor(tags)
                 .build();
-        PanelsCameraStream.INSTANCE.startStream(portal, 15);
+        PanelsCameraStream.INSTANCE.startStream(portal, 30);
 
         String session = new SimpleDateFormat("MMdd-HHmmss", Locale.US).format(new Date());
         int frameCount = 0;
@@ -90,24 +104,40 @@ public class ThriftyCamFrameCapture extends LinearOpMode {
                 telemetry.addData("Session", session);
                 telemetry.addData("Frames saved", frameCount);
                 telemetry.addData("Intrinsics", calibrated ? "RobotConfig" : "NONE (pose/range approximate)");
+                telemetry.addData("Custom Tag Size", "%.1f in (black square)", CUSTOM_TAG_SIZE_INCHES);
                 List<AprilTagDetection> detections = tags.getDetections();
                 telemetry.addData("Tags seen", detections.size());
                 for (AprilTagDetection d : detections) {
                     String label;
                     if (d instanceof AprilTagClusterDetection) {
                         AprilTagClusterDetection c = (AprilTagClusterDetection) d;
-                        label = String.format(Locale.US, "cluster %s (%d%% found)",
-                                c.metadata != null ? c.metadata.name : "?", c.percentClusterFound);
+                        label = String.format(Locale.US, "Cluster: %s (%d%% found)",
+                                c.metadata != null ? c.metadata.name : "Unknown", c.percentClusterFound);
                     } else if (d instanceof AprilTagSingleDetection) {
                         AprilTagSingleDetection s = (AprilTagSingleDetection) d;
-                        label = String.format(Locale.US, "tag %d %s (margin %.0f)", s.id,
-                                s.metadata != null ? s.metadata.name : "not in library", s.decisionMargin);
+                        label = String.format(Locale.US, "Tag ID %d: %s (margin %.0f)", s.id,
+                                s.metadata != null ? s.metadata.name : "Not in library", s.decisionMargin);
                     } else {
                         label = d.getClass().getSimpleName();
                     }
-                    telemetry.addLine(d.ftcPose != null
-                            ? String.format(Locale.US, "  %s  range %.1f in  bearing %.1f°", label, d.ftcPose.range, d.ftcPose.bearing)
-                            : "  " + label + "  (no pose)");
+
+                    telemetry.addLine(label);
+                    if (d.ftcPose != null) {
+                        telemetry.addLine(String.format(Locale.US,
+                                "  DISTANCE: %.1f in (%.2f ft)", d.ftcPose.range, d.ftcPose.range / 12.0));
+                        telemetry.addLine(String.format(Locale.US,
+                                "  XYZ Offset (in): Forward Y=%.1f, Lateral X=%.1f, Height Z=%.1f",
+                                d.ftcPose.y, d.ftcPose.x, d.ftcPose.z));
+                        telemetry.addLine(String.format(Locale.US,
+                                "  Angles: Bearing=%.1f°, Yaw=%.1f°, Pitch=%.1f°",
+                                d.ftcPose.bearing, d.ftcPose.yaw, d.ftcPose.pitch));
+                    } else {
+                        String centerStr = (d instanceof AprilTagSingleDetection && ((AprilTagSingleDetection) d).center != null)
+                                ? String.format(Locale.US, "(%.0f, %.0f) px", ((AprilTagSingleDetection) d).center.x, ((AprilTagSingleDetection) d).center.y)
+                                : "unknown";
+                        telemetry.addLine(String.format(Locale.US,
+                                "  NO DISTANCE/POSE: Center %s (Tag ID missing from library/size)", centerStr));
+                    }
                 }
                 telemetry.addLine(streaming ? "Press X / Square to capture" : "Waiting for camera to stream...");
                 if (capReqTime != 0) {

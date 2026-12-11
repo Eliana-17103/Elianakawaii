@@ -20,6 +20,7 @@ public final class LauncherController {
     private double lastHoodPos = Double.NaN; // last servo position actually commanded (auto or manual)
     private long inTol, hoodChanged, spinDownUntil, spinStart, pulseEnd;
     private boolean ready, gainsApplied, coasting, volleyLatched, tracking;
+    private boolean streaming; // CONTINUOUS_FEED: transfer running nonstop while the shoot button is held
     private double lastMeasured = Double.NaN, spinUpS = Double.NaN, dipRpm = Double.NaN, recoveryS = Double.NaN, dipMin, dipTol = RPM_TOL;
     private String status = "idle";
 
@@ -108,8 +109,9 @@ public final class LauncherController {
         return ready;
     }
 
+    /** A timed pulse is running, or (CONTINUOUS_FEED) the transfer is streaming balls. */
     public boolean feeding() {
-        return feed.feeding();
+        return feed.feeding() || streaming;
     }
 
     /**
@@ -227,6 +229,7 @@ public final class LauncherController {
         ready = false;
         volleyLatched = false;
         tracking = false;
+        streaming = false;
     }
 
     /**
@@ -264,9 +267,10 @@ public final class LauncherController {
         dipTol = profile.rpmTol;
         // 2) Disarm: cancel feeding; an interrupted pulse keeps the wheel spinning briefly so a ball clears.
         if (!allowSpin) {
-            boolean wasFeeding = feed.feeding();
+            boolean wasFeeding = feed.feeding() || streaming;
             feed.cancel(nowNs);
             feedPower(0);
+            streaming = false;
             ready = false;
             inTol = 0;
             volleyLatched = false;
@@ -303,6 +307,7 @@ public final class LauncherController {
         if (!valid && !volleyLatched) {
             ready = false;
             inTol = 0;
+            streaming = false; // invalid shot (e.g. out of calibrated range): stop the transfer, re-gate the next shot
             feed.step(nowNs, request, feedSafe, false, volley, profile.pulseS, profile.offS, loopTimeSec);
             feedPower(0);
             if (rpm <= 0 && PRESPIN_RPM > 0)
@@ -345,7 +350,23 @@ public final class LauncherController {
         boolean stable = followOn ? rpmOk : inTol != 0 && nowNs - inTol >= profile.readyS * 1e9 && rpmOk;
         boolean hoodOk = (volleyLatched || !valid || Math.abs(solution.hood - hoodDeg) <= HOOD_READY_TOL) && nowNs - hoodChanged >= HOOD_SETTLE_S * 1e9;
         ready = stable && hoodOk && !feed.recovering(nowNs);
-        // 7) Feed.
+        // 7a) Continuous feed: the first ball waits for every gate; after that the transfer runs nonstop while the
+        // button is held (RPM/hood keep tracking the distance, RPM dips between balls do not stop it).
+        if (CONTINUOUS_FEED) {
+            feed.cancel(nowNs); // no timed pulses in this mode
+            if (!request || !feedSafe) streaming = false;
+            else if (!streaming && ready && aimReady) streaming = true;
+            if (streaming) {
+                feedPower(FEED_DIRECTION * FEED_POWER);
+                status = "feeding (continuous; release to stop)";
+            } else {
+                feedPower(0);
+                status = !rpmOk ? "RPM error" : !hoodOk ? "hood settling" : !ready ? "RPM stable hold" : !aimReady ? "aim gate"
+                        : !feedSafe ? "feeder unverified" : request ? "ready" : "ready (hold shoot)";
+            }
+            return;
+        }
+        // 7) Feed (timed pulses).
         if (feed.step(nowNs, request, feedSafe, ready && aimReady, volley, profile.pulseS, profile.offS, loopTimeSec)) {
             pulsePower = FEED_DIRECTION * FEED_POWER;
             feedPower(pulsePower);
@@ -405,9 +426,10 @@ public final class LauncherController {
             status = "manual: " + status;
             return;
         }
-        if (feed.feeding() || volleyLatched) {
+        if (feed.feeding() || volleyLatched || streaming) {
             feed.cancel(nowNs);
             volleyLatched = false;
+            streaming = false;
         } // leaving auto mode
         ready = false;
         inTol = 0;
@@ -430,6 +452,7 @@ public final class LauncherController {
         inTol = 0;
         ready = false;
         volleyLatched = false;
+        streaming = false;
         status = "profile changed";
     }
 

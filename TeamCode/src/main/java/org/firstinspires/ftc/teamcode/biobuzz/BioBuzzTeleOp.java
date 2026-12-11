@@ -28,8 +28,9 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  * Left stick ........ drive, field-centric from the Pedro field pose + alliance (TeleOpConfig BLUE_AWAY_HEADING_DEG):
  *                     stick up = away from your alliance's drivers, however the robot started (Auto handoff too)
  * Right stick X ..... turn (ignored while aim is ON)
- * Left bumper ....... SHOOT (hold): auto-shot pulses when aim is ON and auto-shot is available,
- *                     otherwise continuous transfer while the launcher is spinning
+ * Left bumper ....... SHOOT (hold) = run the transfer. Aim ON + auto-shot available: waits until RPM, hood and aim
+ *                     are ready, then runs the transfer nonstop while held (RobotConfig.Tuning.CONTINUOUS_FEED;
+ *                     false = timed pulses). Aim OFF: runs the transfer once the wheel is spinning (manual)
  *                     (manual spin: set RobotConfig.Tuning.MANUAL_SPIN = true, speed MANUAL_SPIN_RPM)
  * Right / left trig . intake out / in (negative power = in)
  * Options ........... field-centric trim: point the FRONT (intake/launcher side) straight away from you and press.
@@ -37,7 +38,7 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  *
  * GAMEPAD 2 (operator)
  * X ................. AIM toggle: turn toward target (disables gamepad 1 rotation while ON)
- * Y ................. switch hive cell
+ * Y ................. switch hive cell (the CAD starting cell is pre-confirmed while the camera isn't trusted)
  * A ................. defense arm
  * B ................. flower intake up/down (during INIT: switch alliance)
  * Left bumper ....... vision on/off (on at START when RobotConfig.Tuning.CAMERA started; needs CAMERA_VERIFIED).
@@ -170,6 +171,9 @@ public final class BioBuzzTeleOp extends OpMode {
             cameraStatus = "camera failed: " + e.getMessage();
             closeCamera();
         }
+        // No trusted camera = nothing can ever confirm the cell, and auto-shot would wait for "G2 Y twice".
+        // Trust the CAD starting cell instead (alliance + START_CELL); G2 Y still switches cells (and stays confirmed).
+        if (camera == null || !CAMERA_VERIFIED) tracker.confirmManual();
         if (LOG_SHOTS) try {
             log = new ShotLog(hardwareMap.appContext.getFilesDir());
         } catch (Exception e) {
@@ -440,7 +444,7 @@ public final class BioBuzzTeleOp extends OpMode {
             double m = launcher.lastMeasuredRpm(), t = launcher.targetRpm();
             telemetry.addData("Target / actual (RPM)", "%.0f / %.0f", t, m);
             telemetry.addData("Launcher", launcher.status());
-            if (autoShot) telemetry.addData("Pulses", launcher.completedPulses() + " / " + volley);
+            if (autoShot && !CONTINUOUS_FEED) telemetry.addData("Pulses", launcher.completedPulses() + " / " + volley);
         } else
             telemetry.addData("Launcher", "UNAVAILABLE: " + (launcherError == null ? "not built" : launcherError));
         telemetry.addLine("===== DRIVE =====");

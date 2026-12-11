@@ -124,13 +124,13 @@ public final class RobotConfig {
         public static Alliance ALLIANCE = Alliance.RED;
         // TODO: Confirm default active camera type (OFF, WEBCAM, LIMELIGHT)
         public static Camera CAMERA = Camera.OFF;
-        // TODO: Confirm whether to default to AIM_ONLY mode
-        public static boolean AIM_ONLY = true;
+        // false (2026-12-11): the POLLEN table is in, so aim ON (G2 X) + hold G1 LB = auto-shot. true = aim without firing.
+        public static boolean AIM_ONLY = false;
         // TODO: Confirm default Shot-On-The-Move (SOTM) enable flag
         public static boolean DEFAULT_SOTM_ENABLED = false;
         // TODO: Confirm default autonomous start cell configuration
         public static StartCell START_CELL = StartCell.CAD_DEFAULT;
-        public static Calibration.Ball DEFAULT_BALL = Calibration.Ball.POLLEN; // Calibration.get has one table (Calibration.Nectar) for every ball
+        public static Calibration.Ball DEFAULT_BALL = Calibration.Ball.POLLEN; // Calibration.Pollen table; NECTAR has no table yet
         // TODO: Confirm default firing mode (PRECISION vs RAPID)
         public static FireMode DEFAULT_FIRE_MODE = FireMode.PRECISION;
         // TODO: Confirm whether shot logging to disk should be enabled
@@ -168,13 +168,20 @@ public final class RobotConfig {
          * for the whole TeleOp, and G1 LB runs the transfer once the wheel is above MANUAL_FEED_MIN_RPM.
          * Live-editable in Panels: set false to let the wheel coast.
          */
-        public static boolean MANUAL_SPIN = true;
-        public static double MANUAL_SPIN_RPM = 3000;
+        public static boolean MANUAL_SPIN = false;
+        public static double MANUAL_SPIN_RPM = 2000;
 
         // ---- hood ----
         // TODO: Confirm hood settling time, deadband, readiness tolerance, and step size
         // Servo-position units (full travel .030...480 = .45). Was .3 / .7 / 2 degrees; ~.01 servo per degree assumed.
         public static double HOOD_SETTLE_S = .25, HOOD_DEADBAND = .003, HOOD_READY_TOL = .007, HOOD_SETTLE_STEP = .02;
+
+        /**
+         * Auto-shot feeding. true (2026-12-11): the shoot button IS the transfer: once the first ball is ready (RPM,
+         * hood, aim), the transfer runs nonstop while the button is held, like manual mode, with RPM + hood still set
+         * from the table. Stops on release, aim off, or an invalid shot. false = timed pulses (settings below).
+         */
+        public static boolean CONTINUOUS_FEED = true;
 
         // ---- feed timing: PRECISION (pollen = unprefixed, nectar = NECTAR_) ----
         // TODO: Measure and confirm delay in seconds from feeder command to ball release
@@ -195,8 +202,17 @@ public final class RobotConfig {
         public static boolean FEED_END_EARLY = true; // end pulse when the next loop would overshoot more than this one undershoots
 
         // ---- SOTM / solver ----
-        // TODO: Confirm target aperture safety clearance margin in inches
-        public static double MARGIN = 1; // extra aperture clearance, inches
+        // Extra clearance (inches) between the ball's edge and the opening's rim, on top of the ball radius. Was 1.
+        // Limits how far AIM_DEPTH_IN (and the outward search) may move the aim point from the opening center.
+        public static double MARGIN = 2.75;
+        /**
+         * Aim at a point this many inches (horizontal) BEHIND the opening center instead of at the center itself.
+         * From an angle, a ball through the exact center keeps travelling sideways inside the hive and ends up in the
+         * far corner; aiming deeper moves the crossing point toward your side so the ball stays centered in the box.
+         * Straight-on shots are unchanged. The shift is clamped so the ball keeps POLLEN_RADIUS + MARGIN from the rim.
+         * 0 = old behaviour (aim at the opening center). Live-editable.
+         */
+        public static double AIM_DEPTH_IN = 5;
         // TODO: Confirm maximum allowable pose age in seconds for shot solver
         public static double MAX_POSE_AGE_S = .12; // reject stale odometry before feeding
         // TODO: Tune and confirm SOTM motion boundaries (max lead, angular vel, speed limits, lateral tolerance)
@@ -293,7 +309,7 @@ public final class RobotConfig {
 
     public static boolean solverValid() {
         return between(RELEASE_DELAY, 0, .5) && between(MAX_LEAD, 0, 150) && between(MAX_OMEGA, 0, 10) && between(MAX_STATIC_SPEED, 0, 20)
-                && between(MAX_SPEED, 0, 150) && between(LATERAL_TOL, .1, 10) && between(MARGIN, 0, 4)
+                && between(MAX_SPEED, 0, 150) && between(LATERAL_TOL, .1, 10) && between(MARGIN, 0, 4) && between(AIM_DEPTH_IN, 0, 15)
                 && ROOT_SCAN >= 8 && ROOT_SCAN <= 96 && HEADING_ITERS >= 5 && HEADING_ITERS <= 100 && BISECT_ITERS >= 5 && BISECT_ITERS <= 60
                 && between(ROOT_TOL, .001, .5) && between(ROOT_ACCEPT_TOL, ROOT_TOL, 1) && TABLE_INTERP != null && POLY_DEGREE >= 1 && POLY_DEGREE <= 3
                 && (!outward() || (between(SOLVER_BUDGET_MS, .5, 40) && between(OPTIMIZER_HZ, 1, 50) && between(GRID_STEP, .25, 4)
