@@ -99,11 +99,14 @@ public final class RobotConfig {
     public static final double FEED_DIRECTION = 1; // measured on robot 2026-12-04 (-1 fed backwards); rebuild to change
 
     // ===== BUILD-ONLY camera mounting / intrinsics =====
-    // TODO: Confirm webcam resolution settings
-    public static final int WEBCAM_WIDTH = 640, WEBCAM_HEIGHT = 480;
-    // ThriftyCam intrinsics @ 640x480, ChArUco calibration 2026-12-11 (27 frames, RMS 0.10 px,
-    // tools/calibration/charuco_calibrate.py). Only valid at 640x480: recalibrate if resolution changes.
-    public static final double WEBCAM_FX = 463.295, WEBCAM_FY = 463.154, WEBCAM_CX = 316.284, WEBCAM_CY = 237.313;
+    // Resolution MUST match the calibration below (principal point ~ (640, 360) => 1280x720).
+    public static final int WEBCAM_WIDTH = 1280, WEBCAM_HEIGHT = 720;
+    // ThriftyCam intrinsics @ 1280x720, from calibration.xml (2026-12-11). Only valid at 1280x720:
+    // recalibrate if resolution changes. Previous 640x480 ChArUco values: 463.295, 463.154, 316.284, 237.313.
+    // Distortion (not used by AprilTagProcessor, kept for reference): k1=0.12959790348 k2=-0.243645617197
+    // p1=-0.00048480106098 p2=0.000252603544172 k3=0.0914690467978.
+    public static final double WEBCAM_FX = 742.690674232, WEBCAM_FY = 742.690674232,
+            WEBCAM_CX = 635.553031308, WEBCAM_CY = 356.320772923;
     // TODO: Measure and confirm physical camera offset from robot center (forward, left, height in inches)
     public static final Vec CAMERA_OFFSET = new Vec(6, 0, 10); // robot frame; measure
     // TODO: Measure and confirm camera mount yaw and pitch angles in radians
@@ -168,7 +171,7 @@ public final class RobotConfig {
          * for the whole TeleOp, and G1 LB runs the transfer once the wheel is above MANUAL_FEED_MIN_RPM.
          * Live-editable in Panels: set false to let the wheel coast.
          */
-        public static boolean MANUAL_SPIN = false;
+        public static boolean MANUAL_SPIN = true;
         public static double MANUAL_SPIN_RPM = 2000;
 
         // ---- hood ----
