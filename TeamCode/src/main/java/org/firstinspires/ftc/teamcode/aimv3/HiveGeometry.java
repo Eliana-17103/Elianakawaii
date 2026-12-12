@@ -69,6 +69,23 @@ public final class HiveGeometry {
         return minClearance;
     }
 
+    /**
+     * Like clearance(), but as seen by a ball arriving at a horizontal angle: cos/sin of the angle between the shot
+     * line and the opening's outward direction (in the horizontal plane). An edge running across the shot (the side
+     * rims) is foreshortened by cos; an edge along it (top/bottom rims) is not. Ball descent is ignored (conservative).
+     */
+    public static double obliqueClearance(double axisOffset, double tangentOffset, double cos, double sin) {
+        if (!Double.isFinite(axisOffset) || !Double.isFinite(tangentOffset) || !(cos > 0)) return Double.NEGATIVE_INFINITY;
+        double minClearance = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < RIM.length; i++) {
+            double[] pointP = RIM[i], pointQ = RIM[(i + 1) % RIM.length];
+            double dx = pointQ[0] - pointP[0], dy = pointQ[1] - pointP[1], length = Math.hypot(dx, dy);
+            double inPlane = (-dy * (axisOffset - pointP[0]) + dx * (tangentOffset - pointP[1])) / length;
+            minClearance = Math.min(minClearance, inPlane * cos / Math.hypot(cos, dy / length * sin));
+        }
+        return minClearance;
+    }
+
     public static boolean passage(Cell cell, Vec entry, Vec velocity, double radius) {
         return passage(cell, entry, velocity, radius, depth());
     }

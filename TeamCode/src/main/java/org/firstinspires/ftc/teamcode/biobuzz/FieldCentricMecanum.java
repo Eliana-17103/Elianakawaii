@@ -180,6 +180,25 @@ public final class FieldCentricMecanum {
         return new double[]{fl / max, bl / max, fr / max, br / max};
     }
 
+    /**
+     * Robot-frame drive with no deadzone (for small automatic corrections, e.g. aimv3.PositionLock): forward / right
+     * powers, robot FRONT = launcher side, plus the same rotation input as drive()/driveField() (aim). Same motor mixing
+     * as mix() including DRIVE_HEADING_OFFSET, but no STRAFE_BOOST: the powers come from Pedro's tuned gains, which
+     * already account for strafe being weaker.
+     */
+    public void driveRobot(double forward, double right, Double rotation) {
+        double f = Double.isFinite(forward) ? forward : 0, x = Double.isFinite(right) ? right : 0;
+        double o = -DRIVE_HEADING_OFFSET; // mix() rotates by -(front angle + offset); front angle is 0 in the robot frame
+        double tx = x * Math.cos(o) - f * Math.sin(o), ty = x * Math.sin(o) + f * Math.cos(o);
+        double r = rotation != null && Double.isFinite(rotation) ? Math.max(-1, Math.min(1, rotation)) : 0;
+        double fl = ty + tx + r, bl = ty - tx + r, fr = ty - tx - r, br = ty + tx - r;
+        double max = Math.max(1, Math.max(Math.max(Math.abs(fl), Math.abs(bl)), Math.max(Math.abs(fr), Math.abs(br))));
+        lf.setPower(fl / max);
+        lb.setPower(bl / max);
+        rf.setPower(fr / max);
+        rb.setPower(br / max);
+    }
+
     public void halt() {
         lf.setPower(0);
         lb.setPower(0);

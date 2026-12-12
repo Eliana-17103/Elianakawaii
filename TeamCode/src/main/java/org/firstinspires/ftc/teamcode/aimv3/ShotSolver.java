@@ -134,7 +134,9 @@ public final class ShotSolver {
     /**
      * Axis offset (inches, along the opening) where the horizontal line from the robot to the point AIM_DEPTH_IN behind
      * the opening center crosses the opening. Robot f inches in front of the opening and l inches to the side:
-     * offset = l * k / (f + k), toward the robot's side (0 straight on). Clamped so clearance >= radius + MARGIN.
+     * offset = l * k / (f + k), toward the robot's side (0 straight on). Clamped so the clearance AS SEEN FROM THE
+     * SHOT ANGLE (side rims foreshortened by cos of the angle) stays >= radius + MARGIN. The old in-plane-only clamp let
+     * corner shots sit ~0.3 in from the rim nearest the robot (2026-12-12); now steep shots slide back toward center.
      */
     static double depthAimOffset(State state, HiveGeometry.Cell cell, double radius) {
         double k = AIM_DEPTH_IN;
@@ -143,8 +145,14 @@ public final class ShotSolver {
         double front = rel.dot(cell.outward), side = rel.dot(cell.axis); // dot() of horizontal unit vectors: z ignored
         if (!(front > 1)) return 0; // beside/behind the opening plane: no sensible depth correction
         double offset = side * k / (front + k), need = radius + MARGIN;
-        while (Math.abs(offset) > .05 && HiveGeometry.clearance(offset, 0) < need) offset -= Math.signum(offset) * .1;
+        while (Math.abs(offset) > .05 && obliqueClearance(front, side, offset) < need) offset -= Math.signum(offset) * .1;
         return Math.abs(offset) <= .05 ? 0 : offset;
+    }
+
+    /** Clearance at axis offset `offset` for a shot from (front, side), measured perpendicular to the shot line. */
+    static double obliqueClearance(double front, double side, double offset) {
+        double lateral = side - offset, length = Math.hypot(front, lateral);
+        return HiveGeometry.obliqueClearance(offset, 0, front / length, Math.abs(lateral) / length);
     }
 
     /**

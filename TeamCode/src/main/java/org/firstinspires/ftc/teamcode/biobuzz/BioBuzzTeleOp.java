@@ -32,6 +32,9 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  *                     are ready, then runs the transfer nonstop while held (RobotConfig.Tuning.CONTINUOUS_FEED;
  *                     false = timed pulses). Aim OFF: runs the transfer once the wheel is spinning (manual)
  *                     (manual spin: set RobotConfig.Tuning.MANUAL_SPIN = true, speed MANUAL_SPIN_RPM)
+ *                     SHOOT LOCK (TeleOpConfig.SHOOT_LOCK): with aim ON (G2 X) and LB held, the robot holds the x/y
+ *                     where the lock started (defense pushes are driven back) while aim keeps the heading.
+ *                     Left stick ignored until LB is released. Aim OFF = no lock.
  * Right / left trig . intake out / in (negative power = in)
  * Options ........... field-centric trim: point the FRONT (intake/launcher side) straight away from you and press.
  *                     Only the driving changes; the Pedro pose (and aim) is not touched.
@@ -77,6 +80,8 @@ public final class BioBuzzTeleOp extends OpMode {
     private int volley;
     private double manualRpm = MANUAL_START_RPM;
     private double driveTrim; // Options correction to field-centric "away" (radians); never touches the Pedro pose
+    private boolean locked;      // shoot lock active (aim ON + LB held)
+    private double lockX, lockY; // Pedro x/y where the lock started
     private String aimNote = "", changeNote = "";
     private ShotSolver.State raw;
     private long sampledAt;
@@ -256,6 +261,7 @@ public final class BioBuzzTeleOp extends OpMode {
         aimIn.changePending = changePending;
         aimIn.searchAllowed = launcher == null || (!launcher.feeding() && !launcher.volleyLatched());
         ShotPipeline.Result r = pipeline.update(aimIn, now);
+
         Double rotation = null;
         if (aimOn) {
             Double target = r.heading();
@@ -271,7 +277,21 @@ public final class BioBuzzTeleOp extends OpMode {
                 } else aimNote = "";
             }
         }
-        drive.driveField(gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, rotation, frontAngle());
+        // ---------- shoot lock: only while aimed (aim ON and steering the heading) AND shooting (LB held) ----------
+        boolean lockNow = SHOOT_LOCK && aimOn && rotation != null && shootHeld && raw.finite();
+        if (lockNow && !locked) {
+            lockX = raw.p.x; // position where the lock started
+            lockY = raw.p.y;
+        }
+        locked = lockNow;
+        if (locked) {
+            // Our own position hold with Pedro's TUNED translational + brake constants (aimv3.PositionLock).
+            // Aim keeps the heading (same rotation as always); the translation sticks are ignored until LB is released.
+            double[] p = PositionLock.powers(Constants.foresightConfig, lockX - raw.p.x, lockY - raw.p.y, raw.v.x, raw.v.y, raw.h,
+                    LOCK_STRENGTH, LOCK_MAX_POWER, LOCK_TOL_IN);
+            drive.driveRobot(p[0], p[1], rotation);
+        } else
+            drive.driveField(gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, rotation, frontAngle());
 
         // ---------- launcher ----------
         boolean autoShot = aimOn && autoShotStatus(aimOnly, profile).equals("ready") && poseConfirmed && FIELD_VERIFIED;
@@ -450,6 +470,9 @@ public final class BioBuzzTeleOp extends OpMode {
         telemetry.addLine("===== DRIVE =====");
         telemetry.addData("Pedro x / y / heading", "%.1f / %.1f / %.1f deg", raw.p.x, raw.p.y, Math.toDegrees(raw.h));
         telemetry.addData("Pose", "%s", poseConfirmed ? "verified" : "UNVERIFIED");
+        telemetry.addData("Shoot lock (aim ON + LB)", !SHOOT_LOCK ? "off (TeleOpConfig.SHOOT_LOCK)" : locked
+                ? String.format(java.util.Locale.US, "HOLDING %.1f, %.1f (off by %.1f in)", lockX, lockY,
+                Math.hypot(raw.p.x - lockX, raw.p.y - lockY)) : aimOn ? "ready (hold LB)" : "needs aim ON (G2 X)");
         telemetry.addData("Front vs away", "%.1f deg (%s; 0 = intake/launcher side points away from you)", Math.toDegrees(drive.fieldHeading()), drive.headingSource());
         telemetry.addData("Field-centric trim (Options)", "%.1f deg", Math.toDegrees(driveTrim));
         telemetry.addData("Hub IMU heading", "%.1f deg", Math.toDegrees(drive.imuHeading())); // should match if IMU_LOGO / IMU_USB are right

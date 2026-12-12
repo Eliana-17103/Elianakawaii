@@ -68,7 +68,8 @@ public final class RobotConfig {
 
     // ===== BUILD-ONLY shooter mechanics =====
     // Launcher exit relative to robot center (forward, left, exit height in inches). Rough measurement 2026-12-11.
-    public static final Vec SHOOTER = new Vec(.6, 0, 11); // forward (+ = toward the launcher/intake side), left (+ = robot's left), exit height
+    // left = -8 mm (-0.315 in): launcher sits 8 mm to the robot's RIGHT (measured 2026-12-12).
+    public static final Vec SHOOTER = new Vec(.6, -8 / 25.4, 11); // forward (+ = toward the launcher/intake side), left (+ = robot's left), exit height
     // Keep 0: the launcher should BE Pedro's front. If it is not, fix the Pedro Constants (see README, "Robot frame")
     // and use BioBuzzFrameCheck to confirm. A nonzero yaw makes every start pose and path heading differ from the launcher heading.
     // TODO: Confirm launcher mounting yaw angle relative to robot forward direction
@@ -107,10 +108,11 @@ public final class RobotConfig {
     // p1=-0.00048480106098 p2=0.000252603544172 k3=0.0914690467978.
     public static final double WEBCAM_FX = 742.690674232, WEBCAM_FY = 742.690674232,
             WEBCAM_CX = 635.553031308, WEBCAM_CY = 356.320772923;
-    // TODO: Measure and confirm physical camera offset from robot center (forward, left, height in inches)
-    public static final Vec CAMERA_OFFSET = new Vec(6, 0, 10); // robot frame; measure
-    // TODO: Measure and confirm camera mount yaw and pitch angles in radians
-    public static final double CAMERA_YAW = 0, CAMERA_PITCH = 0; // radians, positive up; mount with zero roll
+    // Camera lens offset from robot center (forward, left, height in inches), measured 2026-12-11.
+    public static final Vec CAMERA_OFFSET = new Vec(8.2, 0, 11.7); // robot frame
+    // Camera mount (measured 2026-12-11): facing straight forward, lens pitched 40 deg UP from horizontal, zero roll.
+    // Radians; positive pitch = up (Vec.pitch turns forward (1,0,0) toward +z).
+    public static final double CAMERA_YAW = 0, CAMERA_PITCH = Math.toRadians(40);
     // Limelight: surveyed vector from each tag center to its own opening center when that cell is UP,
     // in Pedro WORLD axes, indexed id-30. Do NOT guess. Also measure acceptable up-tag Z range.
     // TODO: Survey and populate Limelight AprilTag to target opening offset vectors and tag Z height range
@@ -205,9 +207,10 @@ public final class RobotConfig {
         public static boolean FEED_END_EARLY = true; // end pulse when the next loop would overshoot more than this one undershoots
 
         // ---- SOTM / solver ----
-        // Extra clearance (inches) between the ball's edge and the opening's rim, on top of the ball radius. Was 1.
+        // Extra clearance (inches) between the ball's edge and the opening's rim, on top of the ball radius. Was 1, then 2.75.
         // Limits how far AIM_DEPTH_IN (and the outward search) may move the aim point from the opening center.
-        public static double MARGIN = 2.75;
+        // Panels: RobotConfig > Tuning > MARGIN (allowed 0-4).
+        public static double MARGIN = 3;
         /**
          * Aim at a point this many inches (horizontal) BEHIND the opening center instead of at the center itself.
          * From an angle, a ball through the exact center keeps travelling sideways inside the hive and ends up in the
@@ -215,7 +218,7 @@ public final class RobotConfig {
          * Straight-on shots are unchanged. The shift is clamped so the ball keeps POLLEN_RADIUS + MARGIN from the rim.
          * 0 = old behaviour (aim at the opening center). Live-editable.
          */
-        public static double AIM_DEPTH_IN = 5;
+        public static double AIM_DEPTH_IN = 0;
         // TODO: Confirm maximum allowable pose age in seconds for shot solver
         public static double MAX_POSE_AGE_S = .12; // reject stale odometry before feeding
         // TODO: Tune and confirm SOTM motion boundaries (max lead, angular vel, speed limits, lateral tolerance)

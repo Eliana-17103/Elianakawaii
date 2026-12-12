@@ -14,12 +14,13 @@ public final class Calibration {
     // Merged near-duplicates (two points 0.1 in apart with different RPM would give PCHIP a 200 RPM/in spike):
     //   56.8 in / 2400 + 56.9 in / 2420 (hood .34)  ->  56.85 in / 2410
     //   62.74 in + 62.7 in (2500, hood .36)          ->  62.72 in
-    // Outside 21.7-70.65 in the solver refuses the shot (no extrapolation): drive closer/farther or use manual.
+    // 80.07 in / 2660 / hood .48 added 2026-12-11 (12.6 V).
+    // Outside 21.7-80.07 in the solver refuses the shot (no extrapolation): drive closer/farther or use manual.
     static final class Pollen {
         static final double[]
-                distances = {21.70, 27.70, 34.10, 40.01, 46.02, 50.11, 56.85, 62.72, 70.65},
-                rpm       = {2080,  2240,  2280,  2300,  2360,  2380,  2410,  2500,  2620},
-                hoodServo = {.07,   .12,   .14,   .21,   .29,   .32,   .34,   .36,   .48},
+                distances = {21.70, 27.70, 34.10, 40.01, 46.02, 50.11, 56.85, 62.72, 70.65, 80.07},
+                rpm       = {2080,  2240,  2280,  2300,  2360,  2380,  2410,  2500,  2620,  2660},
+                hoodServo = {.07,   .12,   .14,   .21,   .29,   .32,   .34,   .36,   .48,   .48},
                 tof       = {};
     }
 

@@ -98,12 +98,28 @@ public final class TeleOpConfig {
          * Above this error, turn at a fixed power in one committed direction (prevents chatter when the target is behind).
          */
         public static double AIM_COARSE_DEG = 120, AIM_COARSE_POWER = .5;
+        /**
+         * Shoot lock (BioBuzzTeleOp): only while aim is ON (G2 X, aim steering the heading) AND G1 LB (shoot) is held, the
+         * robot holds the x/y where the lock started, so defense pushes are driven back. Aim keeps the heading as usual;
+         * the left stick is ignored until LB is released. Our own controller, not Pedro's hold. false = drive normally.
+         */
+        public static boolean SHOOT_LOCK = true;
+        /**
+         * Shoot lock uses the TUNED Pedro foresight constants (Constants.foresightConfig: forward/strafe translational P +
+         * linear/quadratic brake coefficients) via aimv3.PositionLock, so there are no new gains to tune.
+         * LOCK_STRENGTH scales that output (1 = Pedro's own gains; like HEADING_STRENGTH for aim), LOCK_MAX_POWER caps the
+         * translation power, and inside LOCK_TOL_IN inches (robot nearly still) it does nothing (no buzzing). Live-editable.
+         */
+        public static double LOCK_STRENGTH = 1, LOCK_MAX_POWER = 1, LOCK_TOL_IN = .5;
 
         // ---- BioBuzzAimTest (no gamepad) ----
         /**
          * Blue Auto start (launcher heading). Red is this rotated 180 deg about FIELD_CENTER (the field is rotationally symmetric).
+         * 2026-12-11: robot (18 in) flush against its alliance wall, centred on its hive half's axis:
+         * blue = (144 - 59.258, 144 - 9) = (84.742, 135, -90 deg)  =>  red = (59.258, 9, 90 deg). Was 82.5 / 132.4.
+         * Keep in sync with autos.OneTipAuto.RED_START.
          */
-        public static double BLUE_START_X = 82.5, BLUE_START_Y = 132.4, BLUE_START_HEADING_DEG = -90, FIELD_CENTER = 72;
+        public static double BLUE_START_X = 84.742, BLUE_START_Y = 135, BLUE_START_HEADING_DEG = -90, FIELD_CENTER = 72;
         /**
          * Where the robot actually sits, in Pedro inches/degrees (launcher heading). NaN = Auto handoff, else the alliance's Auto start.
          */
