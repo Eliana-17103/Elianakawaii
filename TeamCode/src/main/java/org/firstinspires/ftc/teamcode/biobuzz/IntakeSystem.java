@@ -43,11 +43,18 @@ public final class IntakeSystem {
      * Toggle the flower. Does nothing until FLOWER_UP_DEG / FLOWER_DOWN_DEG are measured.
      */
     public void toggleFlower() {
+        setFlower(!flowerUp);
+    }
+
+    /**
+     * Command the flower up or down (always writes the servo). Does nothing until FLOWER_UP_DEG / FLOWER_DOWN_DEG are measured.
+     */
+    public void setFlower(boolean up) {
         if (!Double.isFinite(FLOWER_UP_DEG) || !Double.isFinite(FLOWER_DOWN_DEG)) {
             note = "flower angles not set";
             return;
         }
-        flowerUp = !flowerUp;
+        flowerUp = up;
         note = "";
         flower.setPosition(clamp01((flowerUp ? FLOWER_UP_DEG : FLOWER_DOWN_DEG) / FLOWER_RANGE_DEG));
     }

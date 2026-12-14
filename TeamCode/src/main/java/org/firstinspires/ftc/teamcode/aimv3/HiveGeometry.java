@@ -48,11 +48,18 @@ public final class HiveGeometry {
         return cellSign(alliance() == Alliance.RED);
     }
 
+    /**
+     * Alliance cell center. With hiveMirrored() (mirrored Autos) the center is reflected about x = 72, which lands on
+     * the other half's cell on the same (audience/scoring) side. The cell's axis/outward vectors need no change:
+     * PIVOT_AXIS_RAD = 0 so outward is +-y (unchanged by an x reflection) and the rim polygon is symmetric in a.
+     */
     public static Cell nominal(int sign) {
         Vec axis = new Vec(Math.cos(PIVOT_AXIS_RAD), Math.sin(PIVOT_AXIS_RAD), 0);
         int side = (alliance() == Alliance.RED) == RED_LOW_AXIS ? -1 : 1;
-        return new Cell(sign, new Vec(72, 72, OPENING_Z).add(axis.mul(side * HIVE_AXIS_OFFSET + HIVE_CENTER_SHIFT))
-                .add(new Vec(-axis.y, axis.x, 0).mul(sign * OPENING_OUTWARD)));
+        Vec center = new Vec(72, 72, OPENING_Z).add(axis.mul(side * HIVE_AXIS_OFFSET + HIVE_CENTER_SHIFT))
+                .add(new Vec(-axis.y, axis.x, 0).mul(sign * OPENING_OUTWARD));
+        if (hiveMirrored()) center = new Vec(144 - center.x, center.y, center.z);
+        return new Cell(sign, center);
     }
 
     /**

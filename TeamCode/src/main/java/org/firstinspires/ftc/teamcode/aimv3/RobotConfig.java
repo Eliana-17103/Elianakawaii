@@ -269,6 +269,19 @@ public final class RobotConfig {
     private static Alliance activeAlliance = ALLIANCE;
     private static boolean depthActive, outwardActive;
     private static StartCell activeCell = StartCell.CAD_DEFAULT;
+    private static boolean hiveMirrored;
+
+    /**
+     * True when this match's hive targets are reflected about the field's vertical center line x = 72 (the mirrored
+     * Autos). Every latchMatch() clears it; a mirrored Auto turns it back on right after its latchMatch().
+     */
+    public static boolean hiveMirrored() {
+        return hiveMirrored;
+    }
+
+    public static void mirrorHive(boolean mirrored) {
+        hiveMirrored = mirrored;
+    }
 
     public static StartCell startCell() {
         return activeCell;
@@ -289,6 +302,7 @@ public final class RobotConfig {
     public static void latchMatch() {
         activeAlliance = ALLIANCE == null ? Alliance.RED : ALLIANCE;
         activeCell = START_CELL == null ? StartCell.CAD_DEFAULT : START_CELL;
+        hiveMirrored = false; // only a mirrored Auto turns this on (after latchMatch)
         depthActive = ENABLE_DEPTH_MODEL;
         outwardActive = ENABLE_OUTWARD_OPTIMIZATION;
     }

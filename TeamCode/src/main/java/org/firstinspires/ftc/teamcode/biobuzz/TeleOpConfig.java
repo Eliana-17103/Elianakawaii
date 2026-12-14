@@ -78,6 +78,11 @@ public final class TeleOpConfig {
          * Negative = in (measured 2026-12-04). The driver's triggers win if they ask for more inward.
          */
         public static double TRANSFER_INTAKE_POWER = -.5;
+        /**
+         * G1 RT outtake: transfer power (0..1) run BACKWARD (opposite of shooting) while RT is past OUTTAKE_TRIGGER.
+         * The intake runs out at the trigger value at the same time.
+         */
+        public static double OUTTAKE_TRANSFER_POWER = 1, OUTTAKE_TRIGGER = .1;
 
         // ---- aim assist ----
         /**

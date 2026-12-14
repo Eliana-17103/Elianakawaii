@@ -28,15 +28,16 @@ import static org.firstinspires.ftc.teamcode.aimv3.RobotConfig.Tuning.*;
 import static org.firstinspires.ftc.teamcode.autos.AutoConfig.*;
 
 /**
- * One-tip Autonomous, shared by {@link RedOneTipAuto} and {@link BlueOneTipAuto}.
+ * One-tip Autonomous, shared by {@link RedOneTipAuto}, {@link BlueOneTipAuto} and their mirrored versions
+ * {@link RedMirroredOneTipAuto} / {@link BlueMirroredOneTipAuto}.
  * <p>
  * Routine (Ivy, one command after the other):
  * <ol>
  *   <li>SHOOT: stay at the start and fire the preloaded balls with the calibrated auto-shot. This is exactly the TeleOp
  *       auto-shot path: ShotPipeline (POLLEN PCHIP table: distance to RPM + hood) aims the robot in place with AimAssist,
  *       and LauncherController feeds once RPM, hood and aim are all ready. Ends after the volley, or after
- *       AutoConfig.SHOOT_TIMEOUT_S if a shot never becomes ready.</li>
- *   <li>PATH: Pedro follows path1 (start to point1, curved, heading linear from the start to the point1 heading).</li>
+ *       AutoConfig.SHOOT_TIMEOUT_S if a shot never b0 0 t\\\\\\\\\\\   \\\\\\\\ \                                                                                                        j       ecomes ready.</li>
+ *   <li>PATH: Pedro follows path1 (start to poi  n ht1, curved, heading linear from the start to the point1 heading).</li>
  *   <li>HOLD point1 until the period ends. stop() hands the pose to TeleOp (PoseStorage).</li>
  * </ol>
  * Target: the CAD starting cell is UP at the start (HiveGeometry.startingSign, START_CELL = CAD_DEFAULT): the RED
@@ -45,6 +46,11 @@ import static org.firstinspires.ftc.teamcode.autos.AutoConfig.*;
  * <p>
  * Poses are written for RED. BLUE is the same routine rotated 180 deg about the field center (72, 72), the same rule
  * TeleOpConfig.allianceStart and HiveGeometry use: (x, y, h) becomes (144 - x, 144 - y, h + 180).
+ * <p>
+ * MIRRORED: the alliance routine reflected about the field's vertical center line x = 72 (starts on the opposite
+ * side of the same wall): (x, y, h) becomes (144 - x, y, 180 - h). The hive target is mirrored the same way
+ * (RobotConfig.mirrorHive, HiveGeometry.nominal): the robot shoots the OTHER half's cell on the same audience/scoring
+ * side, straight ahead about 46 in away, exactly like the unmirrored routine. The alliance itself does not change.
  * <p>
  * The camera is not used (CAMERA_VERIFIED is false): targeting is odometry-only, so place the robot exactly on the start.
  * AIM_ONLY is ignored here: Autonomous always fires.
@@ -71,8 +77,16 @@ public abstract class OneTipAuto extends OpMode {
         return new Pose(2 * FIELD_CENTER - red.x(), 2 * FIELD_CENTER - red.y(), Vec.wrap(red.heading() + Math.PI));
     }
 
+    /**
+     * Reflect a pose about the vertical center line x = 72 (heading mirrored: h becomes 180 - h).
+     */
+    static Pose mirror(Pose p) {
+        return new Pose(2 * FIELD_CENTER - p.x(), p.y(), Vec.wrap(Math.PI - p.heading()));
+    }
+
     // ===================== alliance poses + path =====================
     private final Alliance alliance;
+    private final boolean mirrored;
     private final Pose start, point1, point1Control1;
     private Path path1;
 
@@ -105,10 +119,20 @@ public abstract class OneTipAuto extends OpMode {
     private String shootResult = "not started", phase = "INIT";
 
     protected OneTipAuto(Alliance alliance) {
+        this(alliance, false);
+    }
+
+    /**
+     * @param mirrored reflect the alliance routine about x = 72 (start on the opposite side)
+     */
+    protected OneTipAuto(Alliance alliance, boolean mirrored) {
         this.alliance = alliance;
-        start = forAlliance(RED_START, alliance);
-        point1 = forAlliance(RED_POINT1, alliance);
-        point1Control1 = forAlliance(RED_POINT1_CONTROL1, alliance);
+        this.mirrored = mirrored;
+        Pose s = forAlliance(RED_START, alliance), p1 = forAlliance(RED_POINT1, alliance),
+                c1 = forAlliance(RED_POINT1_CONTROL1, alliance);
+        start = mirrored ? mirror(s) : s;
+        point1 = mirrored ? mirror(p1) : p1;
+        point1Control1 = mirrored ? mirror(c1) : c1;
     }
 
     public Path path1() {
@@ -143,7 +167,7 @@ public abstract class OneTipAuto extends OpMode {
     public void init_loop() {
         ALLIANCE = alliance; // a Panels edit cannot change this OpMode's alliance
         Calibration c = Calibration.get(DEFAULT_BALL == null ? Calibration.Ball.POLLEN : DEFAULT_BALL, Calibration.Mode.BOTH);
-        telemetry.addLine("===== " + alliance + " ONE TIP AUTO =====");
+        telemetry.addLine("===== " + alliance + " ONE TIP AUTO" + (mirrored ? " (MIRRORED)" : "") + " =====");
         telemetry.addData("PLACE ROBOT AT", "%.2f, %.2f, %.0f deg (launcher heading)", start.x(), start.y(), Math.toDegrees(start.heading()));
         telemetry.addData("Then", "shoot %d, path to %.1f, %.1f, %.0f deg", SHOT_COUNT, point1.x(), point1.y(), Math.toDegrees(point1.heading()));
         telemetry.addData("Launcher", launcher != null ? "ok" : "ERROR: " + launcherError);
@@ -158,7 +182,9 @@ public abstract class OneTipAuto extends OpMode {
     public void start() {
         ALLIANCE = alliance;
         latchMatch(); // before the tracker: the starting cell and hive side come from the latched alliance
+        mirrorHive(mirrored); // after latchMatch (which clears it); TeleOp's latchMatch clears it again
         follower.setPose(start);
+        intake.setFlower(true); // flower up at START, not INIT, so nothing moves before the match begins
         ball = DEFAULT_BALL == null ? Calibration.Ball.POLLEN : DEFAULT_BALL;
         fire = DEFAULT_FIRE_MODE == null ? FireMode.PRECISION : DEFAULT_FIRE_MODE;
         profile = Calibration.get(ball, Calibration.Mode.BOTH);

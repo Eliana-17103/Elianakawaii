@@ -35,7 +35,9 @@ import static org.firstinspires.ftc.teamcode.biobuzz.TeleOpConfig.Tuning.*;
  *                     SHOOT LOCK (TeleOpConfig.SHOOT_LOCK): with aim ON (G2 X) and LB held, the robot holds the x/y
  *                     where the lock started (defense pushes are driven back) while aim keeps the heading.
  *                     Left stick ignored until LB is released. Aim OFF = no lock.
- * Right / left trig . intake out / in (negative power = in)
+ * Right trigger .... OUTTAKE EVERYTHING: intake out (at the trigger value) + transfer run backward
+ *                     (TeleOpConfig OUTTAKE_TRANSFER_POWER). Overrides LB shoot while held past OUTTAKE_TRIGGER.
+ * Left trigger ...... intake in (negative power = in)
  * Options ........... field-centric trim: point the FRONT (intake/launcher side) straight away from you and press.
  *                     Only the driving changes; the Pedro pose (and aim) is not touched.
  *
@@ -241,7 +243,8 @@ public final class BioBuzzTeleOp extends OpMode {
             drive.syncImu(0);
         }
         manualRpm = Math.max(MANUAL_MIN_RPM, Math.min(MANUAL_MAX_RPM, MANUAL_SPIN_RPM));
-        boolean shootHeld = gamepad1.left_bumper;
+        boolean outtake = gamepad1.right_trigger > OUTTAKE_TRIGGER; // RT: everything out (intake + transfer reversed)
+        boolean shootHeld = gamepad1.left_bumper && !outtake;
 
         // Queued changes apply only between pulses with the shoot button released.
         if ((launcher == null || !launcher.feeding()) && !shootHeld) applyQueuedChanges(now);
@@ -300,12 +303,15 @@ public final class BioBuzzTeleOp extends OpMode {
         if (launcher != null) {
             if (VOLTAGE_COMP_F) launcher.setBatteryVoltage(voltage(now));
             launcher.setLoopPeriod(loopEma * 1e-3);
-            if (autoShot) launcher.update(r, shootHeld, now, volley, FeedProfile.of(ball, fire));
+            if (outtake) launcher.outtake(OUTTAKE_TRANSFER_POWER, now);
+            else if (autoShot) launcher.update(r, shootHeld, now, volley, FeedProfile.of(ball, fire));
             else
                 launcher.updateManual(manualRpm, MANUAL_SPIN, shootHeld, now);
         }
         // Intake after the launcher so it follows this loop's transfer state: ~50% in while the transfer feeds.
-        intake.setPower(IntakeSystem.withTransferAssist(gamepad1.right_trigger - gamepad1.left_trigger,
+        // Outtake: no transfer assist (the reversed transfer would otherwise pull the intake inward).
+        double intakeCmd = gamepad1.right_trigger - gamepad1.left_trigger;
+        intake.setPower(outtake ? intakeCmd : IntakeSystem.withTransferAssist(intakeCmd,
                 launcher != null && launcher.transferRunning()));
         if (log != null && launcher != null && autoShot) {
             boolean completed = launcher.completedPulses() > previousPulses;

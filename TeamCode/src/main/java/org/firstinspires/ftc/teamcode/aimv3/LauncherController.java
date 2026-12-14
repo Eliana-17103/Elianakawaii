@@ -444,6 +444,28 @@ public final class LauncherController {
     }
 
     /**
+     * Outtake: run the transfer BACKWARD (opposite of shooting) at |power| to clear balls out the intake side.
+     * Cancels any pulse/stream/volley and drops readiness. The wheel keeps its current command (so manual spin
+     * doesn't have to spin back up); with a bad launcher config the wheel idles but the transfer still reverses.
+     * Call every loop instead of update()/updateManual() while outtaking.
+     */
+    public void outtake(double power, long nowNs) {
+        feed.cancel(nowNs);
+        volleyLatched = false;
+        streaming = false;
+        ready = false;
+        inTol = 0;
+        spinDownUntil = 0;
+        if (!SHOOTER_VERIFIED || !launcherValid() || (KP == 0 && KF == 0)) {
+            clearSetpoints();
+            idle();
+        } else commandWheel(rpm, nowNs);
+        double p = Math.min(1, Math.abs(power));
+        feedPower(feeder != null ? -FEED_DIRECTION * p : 0);
+        status = feeder != null ? "outtake: transfer reversed" : "outtake: no feeder";
+    }
+
+    /**
      * Keep spinning but drop readiness and feeding (ball/mode/profile change).
      */
     public void resetReadiness(long nowNs) {
